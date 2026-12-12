@@ -1,0 +1,79 @@
+# Równanie ciepła 2D
+
+Stan dokumentu: 2026-12-10
+
+Interaktywna aplikacja okienkowa, która rozwiązuje nieustalone równanie ciepła w płaskiej płytce metodą Cranka-Nicolsona i pokazuje wynik na żywo: mapę ciepła, powierzchnię 3D i wykres w czasie. Każdą opcję da się zmienić w trakcie animacji, a płytkę można grzać myszą jak palnikiem.
+
+## Wymagania
+
+- Windows (Makefile woła `venv/Scripts/python.exe`),
+- Python 3.13,
+- node i npm (tylko do sprawdzania formatowania markdownu prettierem),
+- GNU Make.
+
+## Instalacja
+
+```powershell
+python -m venv venv
+make install
+```
+
+`make install` instaluje pakiet `heat2d` w trybie edytowalnym razem z narzędziami deweloperskimi (`pip install -e ".[dev]"`) oraz prettiera z `package-lock.json` (`npm ci`). Wersje bibliotek są przypięte w `pyproject.toml`.
+
+## Uruchomienie
+
+```powershell
+make run
+```
+
+To samo robi `venv/Scripts/python.exe -m heat2d`. Aplikacja startuje w scenariuszu "Płytka do grzania", w pauzie, z włączoną nagrzewnicą. Przycisk "Start" puszcza animację, a przytrzymanie lewego przycisku myszy na mapie ciepła grzeje płytkę.
+
+## Konfiguracja
+
+Tabela materiałów i wartości startowe scenariuszy leżą w `config/simulation.toml`. Plik da się edytować bez zmiany kodu:
+
+- każda stała materiałowa ma postać `{ value = ..., source = "..." }`, czyli wartość razem ze źródłem,
+- jednostki są w nazwach kluczy (`plate_width_cm`, `thickness_mm`, `time_step_s`), aplikacja sama przelicza je na SI,
+- zakresy suwaków nie są częścią pliku, leżą w `heat2d/heat2d_config.py`.
+
+Plik jest walidowany ściśle przy starcie. Brakujący albo nadmiarowy klucz, zły typ, wartość poza zakresem suwaka albo brak pliku kończy się oknem z komunikatem i tym samym tekstem na stderr, a aplikacja wychodzi z kodem 1 bez otwierania okna symulacji. Komunikat ma postać `pole = wartość: oczekiwanie`, na przykład:
+
+```text
+materials.aluminum.conductivity_w_mk.value = -237.0: liczba większa od 0
+```
+
+Aplikacja nie ma zapasowych wartości w kodzie, więc trzeba poprawić wskazane pole.
+
+## Eksport PNG
+
+Przycisk "Zapisz widok do PNG" w grupie "Eksport" zapisuje zrzut całego okna do katalogu `output/` w repozytorium (ignorowanego przez git, zakładanego przy pierwszym zapisie). Nazwa pliku to `heat2d_<data>_<godzina>-<milisekundy>_<scenariusz>.png`. Eksport nie zatrzymuje symulacji.
+
+## Sprawdzenie
+
+```powershell
+make check
+```
+
+`make check` uruchamia kolejno:
+
+- `make lint`: ruff (lint i formatowanie) oraz prettier dla plików `.md`,
+- `make typecheck`: mypy dla `heat2d/`, `tests/` i `tools/`,
+- `make test`: pytest z pokryciem gałęzi dla logiki i numeryki (interfejs jest sprawdzany ręcznie).
+
+`make format` poprawia formatowanie Pythona i markdownu.
+
+## Pomiar pełnego limitu siatki
+
+Przełącznik "Limit siatki" ma dwie pozycje: 200 węzłów na dłuższym boku i pełny limit. Pełny limit to największa siatka (co 50 węzłów), przy której okno trzyma co najmniej 30 klatek na sekundę na sprzęcie autora. Wyznacza go skrypt:
+
+```powershell
+make measure-fps N="700 750 800 850"
+```
+
+Dla każdego N skrypt otwiera prawdziwe, zmaksymalizowane okno z płytką do grzania, ustawia jeden krok czasu na klatkę i przez 10 s (po 2 s rozgrzewki) liczy klatki. Wynik trzeba wpisać ręcznie do `GRID_NODES_FULL_LIMIT` w `heat2d/heat2d_config.py` razem z datą i wynikiem pomiaru w docstringu. Bieżąca wartość 750 pochodzi z pomiaru z 2026-12-10 na monitorze 120 Hz, więc na innym komputerze może być inna.
+
+## Dokumentacja
+
+- [heat2d/MODULE.md](heat2d/MODULE.md) - konstrukcja modułu: pliki, publiczny interfejs, rekordy, decyzje architektoniczne.
+- [heat2d/MODULE_ALGORITHM.md](heat2d/MODULE_ALGORITHM.md) - model fizyczny, wyprowadzenie, dyskretyzacja, stabilność i przebieg klatki.
+- [JAK_DZIALA_SYMULACJA.md](JAK_DZIALA_SYMULACJA.md) - objaśnienie po ludzku: fizyka, opcje, czytanie wykresów i metoda numeryczna, ze zrzutami z aplikacji.
