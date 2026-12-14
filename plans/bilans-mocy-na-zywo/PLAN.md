@@ -1,6 +1,6 @@
 # Plan: Bilans mocy na żywo
 
-Stan dokumentu: 2026-12-14, czeka na akceptację autora
+Stan dokumentu: 2026-12-14, zaakceptowany przez autora 2026-12-14
 Regulator: brak (`SEED.md` i `SHAPE.md` go nie podają)
 
 ## Cel
