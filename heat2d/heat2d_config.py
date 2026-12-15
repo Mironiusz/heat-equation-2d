@@ -49,7 +49,7 @@ BALANCE_CURVES_AT_START = frozenset({BalanceCurve.SUPPLIED, BalanceCurve.LOST})
 """Krzywe bilansu widoczne po uruchomieniu aplikacji."""
 
 FRAME_INTERVAL_MS = 16
-"""Okres timera klatek w ms (około 60 FPS), timer typu `Qt.TimerType.PreciseTimer`."""
+"""Najkrótszy odstęp między początkami klatek w ms (około 60 FPS), timer typu `Qt.TimerType.PreciseTimer`."""
 
 FRAME_RATE_THRESHOLD = 30.0
 """Najmniejsza liczba klatek na sekundę, którą musi trzymać siatka równa pełnemu limitowi."""

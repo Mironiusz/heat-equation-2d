@@ -21,6 +21,7 @@ from heat2d.heat2d_records import ColorScaleMode, FrameResult, SettingKey, Simul
 _ERROR_LABELS = ("błąd max", "błąd RMS")
 _FPS_WINDOW_S = 1.0
 _EXPORT_MESSAGE_MS = 5000
+_MIN_FRAME_GAP_MS = 1
 _WINDOW_SIZE = (1600, 950)
 _SPLIT_CONTROLS_VIEW = (430, 1170)
 _SPLIT_MAP_SURFACE = (585, 585)
@@ -49,9 +50,9 @@ def run_app(config_path: Path = DEFAULT_CONFIG_PATH) -> int:
 class MainWindow(QMainWindow):
     """Okno symulacji: panel sterowania, cztery panele wizualizacji i pasek stanu.
 
-    Timer co `FRAME_INTERVAL_MS` woła klatkę: najpierw stosuje zmiany zebrane od poprzedniej klatki, potem liczy
-    klatkę (albo tylko odświeża stan w pauzie) i rysuje widoczne panele, wszystkie w jednej rundzie malowania.
-    Obliczenia idą w wątku GUI.
+    Timer woła klatkę najczęściej co `FRAME_INTERVAL_MS`: najpierw stosuje zmiany zebrane od poprzedniej klatki, potem
+    liczy klatkę (albo tylko odświeża stan w pauzie) i rysuje widoczne panele, wszystkie w jednej rundzie malowania.
+    Obliczenia idą w wątku GUI, więc następna klatka jest umawiana dopiero na końcu poprzedniej.
     Stan odtwarzania należy do okna i nie zmienia się przy restarcie symulacji.
     """
 
@@ -88,9 +89,9 @@ class MainWindow(QMainWindow):
         self._sync_controls()
         self._timer = QTimer(self)
         self._timer.setTimerType(Qt.TimerType.PreciseTimer)
-        self._timer.setInterval(FRAME_INTERVAL_MS)
+        self._timer.setSingleShot(True)
         self._timer.timeout.connect(self._on_frame)
-        self._timer.start()
+        self._timer.start(FRAME_INTERVAL_MS)
 
     @property
     def session(self) -> SimulationSession:
@@ -199,7 +200,9 @@ class MainWindow(QMainWindow):
         Na czas klatki obszar wizualizacji i pasek stanu nie odświeżają się, a wykresy przeliczają swoje sceny od razu.
         Włączenie odświeżania na końcu maluje wszystko razem. Bez tego na Waylandzie okno malowało się i składało
         osobno po każdym wykresie, kilka razy na klatkę.
+        Następna klatka jest umawiana także po wyjątku, więc jedna zepsuta klatka nie zatrzymuje animacji.
         """
+        started = time.perf_counter()
         frozen = (self._view_area, self.statusBar())
         for widget in frozen:
             widget.setUpdatesEnabled(False)
@@ -208,10 +211,20 @@ class MainWindow(QMainWindow):
         finally:
             for widget in frozen:
                 widget.setUpdatesEnabled(True)
+            self._schedule_next_frame(started)
         now = time.perf_counter()
         interval = now - self._last_frame_time
         self._last_frame_time = now
         self.frame_rendered.emit(interval)
+
+    def _schedule_next_frame(self, started: float) -> None:
+        """Umawia następną klatkę `FRAME_INTERVAL_MS` po początku bieżącej, a po dłuższej klatce zaraz po niej.
+
+        Timer jest jednorazowy, bo cykliczny wołał o nową klatkę, zanim poprzednia się skończyła. Na Windowsie takie
+        zaległe klatki mają pierwszeństwo przed myszą, klawiaturą i zwykłymi timerami, więc okno przestawało odpowiadać.
+        """
+        elapsed_ms = (time.perf_counter() - started) * 1000
+        self._timer.start(max(_MIN_FRAME_GAP_MS, round(FRAME_INTERVAL_MS - elapsed_ms)))
 
     def _render_frame(self) -> None:
         """Stosuje zmiany, liczy klatkę albo odświeża stan w pauzie, rysuje widoczne panele i pasek stanu."""
