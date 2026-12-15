@@ -13,6 +13,13 @@ const DENSITY = 2;
 /** Po tylu sekundach poza ekranem canvas oddaje pamięć. Wcześniej nie, bo slajd jeszcze wygasa. */
 const RELEASE_AFTER_S = 1.5;
 
+let motionHeld = false;
+
+/** Zatrzymuje powolny ruch rysunków na sekundzie zero, żeby dwa zrzuty tego samego kroku były identyczne. */
+export function holdMotion() {
+  motionHeld = true;
+}
+
 /** Canvas na cały slajd, pod warstwą wzorów. */
 export function layer() {
   return '<canvas class="layer" width="0" height="0"></canvas>';
@@ -35,7 +42,7 @@ export function paintLayer(section, draw) {
       ctx.setTransform(DENSITY, 0, 0, DENSITY, 0, 0);
       ctx.clearRect(0, 0, WIDTH, HEIGHT);
       ctx.globalAlpha = 1;
-      draw(ctx, seconds);
+      draw(ctx, motionHeld ? 0 : seconds);
     } else if (canvas.width && seconds - lastSeen > RELEASE_AFTER_S) canvas.width = canvas.height = 0;
     requestAnimationFrame(tick);
   };
@@ -53,6 +60,16 @@ export function strokePath(ctx, points, { color, width = 4, dash = [], alpha = 1
   ctx.beginPath();
   points.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
   ctx.stroke();
+  ctx.restore();
+}
+
+/** Ramka prostokąta `{ x, y, w, h }`, np. brzeg płytki albo nagranego okna. */
+export function strokeFrame(ctx, { x, y, w, h }, { color, width = 3, alpha = 1 }) {
+  ctx.save();
+  ctx.globalAlpha *= alpha;
+  ctx.strokeStyle = color;
+  ctx.lineWidth = width;
+  ctx.strokeRect(x, y, w, h);
   ctx.restore();
 }
 

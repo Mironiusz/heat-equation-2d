@@ -66,13 +66,26 @@ function tonedRuns(line) {
   return runs.filter((run) => run.text).map((run) => ({ ...run, text: typesetText(run.text) }));
 }
 
+/** Jedna linia napisu jako element `<text>`, w którym każdy znak to osobny `.glyph`. */
+function textLine(line, { x, y, size, anchor }) {
+  const letters = tonedRuns(line).flatMap((run) => [...run.text].map((ch) => `<tspan class="glyph ${run.tone}" data-dash="${size * LETTER_OUTLINE_EM}">${ch}</tspan>`));
+  return `<text x="${x}" y="${y}" font-size="${size}" text-anchor="${anchor}" style="--outline: ${size * LETTER_OUTLINE_EM}px">${letters.join('')}</text>`;
+}
+
 /** Napis o linii bazowej `y`. Znak nowej linii zaczyna kolejny wiersz, a `{k-heat:tekst}` koloruje fragment. */
 export function lettering(name, text, { x, y, size = 44, anchor = 'middle', tone = '', leading = 1.3 }) {
-  const lines = text.split('\n').map((line, i) => {
-    const letters = tonedRuns(line).flatMap((run) => [...run.text].map((ch) => `<tspan class="glyph ${run.tone}" data-dash="${size * LETTER_OUTLINE_EM}">${ch}</tspan>`));
-    return `<text x="${x}" y="${y + i * size * leading}" font-size="${size}" text-anchor="${anchor}" style="--outline: ${size * LETTER_OUTLINE_EM}px">${letters.join('')}</text>`;
-  });
+  const lines = text.split('\n').map((line, i) => textLine(line, { x, y: y + i * size * leading, size, anchor }));
   return `<g class="ink ${tone}" data-ink="${name}">${lines.join('')}</g>`;
+}
+
+/** Tytuł slajdu: napis `tytul` w tym samym miejscu na każdym slajdzie. */
+export function heading(text) {
+  return lettering('tytul', text, { x: 800, y: 90, size: 52 });
+}
+
+/** Wiersz tabeli: komórka `cells[i]` stoi w `xs[i]`, a cały wiersz jest jednym napisem, więc pisze się i gaśnie razem. */
+export function row(name, cells, { xs, y, size = 44, tone = '', anchor = 'middle' }) {
+  return `<g class="ink ${tone}" data-ink="${name}">${cells.map((cell, i) => textLine(cell, { x: xs[i], y, size, anchor })).join('')}</g>`;
 }
 
 /** Znaki wzoru albo napisu `name`, a z `tone` tylko te w danym kolorze. */

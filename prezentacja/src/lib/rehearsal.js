@@ -4,7 +4,7 @@
  * Mierzy, ile czasu slajd był na ekranie (sumując powroty), i trzyma wynik w localStorage,
  * więc odświeżenie strony go nie kasuje. Bez localStorage (np. zablokowanego w przeglądarce)
  * pomiar działa do odświeżenia strony. Po próbie w konsoli przeglądarki:
- * - `__proba()`: tabela czasów i gotowe wpisy do `src/slides/timing.js`;
+ * - `__proba()`: tabela czasów i gotowe wpisy do `src/slides/timing.js`, po tym jak te same czasy trafią do `TRESC.md`;
  * - `__proba.reset()`: nowy pomiar.
  */
 
@@ -47,7 +47,7 @@ export function startRehearsal(deck, slides) {
     console.table(rows);
     const total = rows.reduce((sum, r) => sum + r.sekundy, 0);
     const entries = rows.map((r) => `  '${r.id}': ${Math.max(15, Math.round(r.sekundy / 15) * 15)},`).join('\n');
-    return `Razem ${Math.round(total / 60)} min. Wpisy do src/slides/timing.js:\n${entries}`;
+    return `Razem ${Math.round(total / 60)} min. Najpierw popraw czasy w nagłówkach TRESC.md, a potem wpisy w src/slides/timing.js:\n${entries}`;
   };
   window.__proba.reset = () => {
     for (const id of Object.keys(times)) delete times[id];

@@ -1,17 +1,49 @@
 /**
- * Film na slajdzie (D-005). Plik leży w `src/filmy`, importuje go moduł slajdu, a build wkleja go do jednego HTML-a.
+ * Film na slajdzie (D-005, D-009). Plik leży w `src/filmy`, importuje go moduł slajdu, a build wkleja go do jednego HTML-a.
  *
- * Film rusza od początku, gdy slajd jest na ekranie i doszedł do kroku `fromStep`, a po wyjściu ze slajdu albo
- * cofnięciu przed ten krok wraca na początek. Na zrzutach i w PDF-ach stoi na sekundzie `still`, a przed swoim
- * krokiem na pierwszej klatce.
+ * Film gra tylko w swoim kroku `fromStep`: rusza od początku, a po końcu zostaje na ostatniej klatce. Przed tym krokiem
+ * stoi na pierwszej klatce, a po nim, po kroku wstecz i po skoku od razu na ostatniej, więc obraz w spoczynku zależy
+ * tylko od numeru kroku. Film w pętli gra od swojego kroku bez przerwy, a na zrzutach i w PDF-ach stoi na sekundzie `still`.
  */
 
-import { currentStep } from '../lib/steps.js';
+import { isSlideVisible } from '../lib/visibility.js';
 
-/** Znacznik filmu w prostokącie `x, y, w, h` slajdu. Proporcje prostokąta powinny być takie jak filmu. */
-export function film(source, { x = 0, y = 0, w = 1600, h = 900, fromStep = 0, still, loop = true }) {
-  const attributes = `data-from-step="${fromStep}" data-still="${still}" ${loop ? 'loop' : ''}`;
-  return `<video class="film" src="${source}" ${attributes} muted playsinline preload="auto" style="left: ${x}px; top: ${y}px; width: ${w}px; height: ${h}px"></video>`;
+/**
+ * Znacznik filmu w prostokącie `x, y, w, h` slajdu. Proporcje prostokąta powinny być takie jak filmu.
+ * `still` jest potrzebne tylko z `loop: true`, bo każdy inny film w spoczynku stoi na ostatniej klatce.
+ */
+export function film(source, { x = 0, y = 0, w = 1600, h = 900, fromStep = 0, loop = false, still }) {
+  const looped = loop ? `loop data-still="${still}"` : '';
+  return `<video class="film" src="${source}" data-from-step="${fromStep}" ${looped} muted playsinline preload="auto" style="left: ${x}px; top: ${y}px; width: ${w}px; height: ${h}px"></video>`;
+}
+
+/** Wartość `data[key]` dla klatki, którą film właśnie pokazuje. `data` to plik JSON zapisany razem z filmem. */
+export function valueAt(video, data, key) {
+  const values = data[key];
+  return values[Math.min(values.length - 1, Math.floor(video.currentTime * data.fps))];
+}
+
+/** Czeka na metadane filmu, bo dopiero z nimi wiadomo, ile trwa i gdzie jest ostatnia klatka. */
+function metadataOf(video) {
+  if (video.readyState >= HTMLMediaElement.HAVE_METADATA) return Promise.resolve();
+  return new Promise((resolve, reject) => {
+    video.addEventListener('loadedmetadata', resolve, { once: true });
+    video.addEventListener('error', () => reject(new Error(`Nie udało się wczytać filmu na slajdzie ${video.closest('section').id}`)), { once: true });
+  });
+}
+
+/** Puszcza film od początku. Klik, który przyjdzie, zanim film ruszy, przerywa `play` i jest to zwykła sytuacja, a nie błąd. */
+function start(video) {
+  video.currentTime = 0;
+  video.play().catch((error) => {
+    if (error.name !== 'AbortError') throw error;
+  });
+}
+
+/** Sekunda, na której film stoi w spoczynku, gdy slajd jest w kroku `step`. */
+function restingTime(video, step) {
+  if (step < Number(video.dataset.fromStep)) return 0;
+  return video.loop ? Number(video.dataset.still) : video.duration;
 }
 
 /** Zatrzymuje film na sekundzie `time` i czeka, aż klatka będzie gotowa do zrzutu. */
@@ -24,34 +56,43 @@ function freeze(video, time) {
   });
 }
 
-/** Podpina filmy pod slajdy i kroki. Zwraca `settle`, które ustawia filmy bieżącego slajdu na ich klatkach `still`. */
-export function bindFilms(deck) {
-  const films = [...deck.getRevealElement().querySelectorAll('video.film')];
+/**
+ * Obsługa filmów na slajdach `sections`. O tym, czy krok się odgrywa, czy wskakuje od razu, decyduje `bindTimelines`
+ * i podaje to do `show`. `ready` to obietnica wczytania metadanych wszystkich filmów.
+ */
+export function bindFilms(sections) {
+  const films = sections.flatMap((section) => [...section.querySelectorAll('video.film')]);
+  const steps = new Map();
+  const sectionOf = (video) => video.closest('section');
 
-  function sync() {
-    const current = deck.getCurrentSlide();
-    for (const video of films) {
-      const section = video.closest('section');
-      const due = section === current && currentStep(section) >= Number(video.dataset.fromStep);
-      if (due && video.paused) video.play();
-      if (!due && !video.paused) video.pause();
-      if (!due && section === current) video.currentTime = 0;
+  function place(video, step, played) {
+    const fromStep = Number(video.dataset.fromStep);
+    const looping = video.loop && step >= fromStep;
+    if (looping && !video.paused) return;
+    if (looping || (played && step === fromStep)) {
+      start(video);
+      return;
     }
+    video.pause();
+    video.currentTime = restingTime(video, step);
   }
 
-  /** Zatrzymuje filmy slajdów `sections`. W widoku druku każdy slajd jest w stanie końcowym, więc film też. */
-  function settle(sections) {
-    const stillOf = (video) => (deck.isPrintView() || currentStep(video.closest('section')) >= Number(video.dataset.fromStep) ? Number(video.dataset.still) : 0);
-    return Promise.all(films.filter((video) => sections.includes(video.closest('section'))).map((video) => freeze(video, stillOf(video))));
-  }
+  return {
+    ready: Promise.all(films.map(metadataOf)),
 
-  if (deck.isPrintView()) return { settle: () => settle(deck.getSlides()) };
-  deck.on('slidechanged', (event) => {
-    for (const video of films) if (event.currentSlide.contains(video)) video.currentTime = 0;
-    sync();
-  });
-  deck.on('fragmentshown', sync);
-  deck.on('fragmenthidden', sync);
-  sync();
-  return { settle: () => settle([deck.getCurrentSlide()]) };
+    /** Ustawia filmy slajdu `section` w kroku `step`, a filmy innych slajdów zatrzymuje. */
+    show(section, step, played) {
+      steps.set(section, step);
+      for (const video of films) {
+        if (sectionOf(video) === section) place(video, step, played);
+        else video.pause();
+      }
+    },
+
+    /** Zatrzymuje filmy widocznych slajdów na klatkach spoczynku i czeka, aż będą gotowe do zrzutu. */
+    settle() {
+      const visible = films.filter((video) => isSlideVisible(sectionOf(video)));
+      return Promise.all(visible.map((video) => freeze(video, restingTime(video, steps.get(sectionOf(video))))));
+    },
+  };
 }

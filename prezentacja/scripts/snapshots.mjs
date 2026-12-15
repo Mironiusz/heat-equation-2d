@@ -1,23 +1,35 @@
 /**
  * Zrzuty ekranu każdego slajdu w każdym kroku animacji, z builda offline (dist/index.html).
- * Użycie: npm run build && npm run snapshots [-- id-slajdu ...]
+ * Użycie: npm run build && npm run snapshots [-- id-slajdu ... --firefox]
  *
- * Wynik: snapshots/NN-id-krokK.png. Kończy się błędem, jeśli strona zgłosi błąd w konsoli, sięgnie do sieci,
- * liczba znaczników [klik] w notatkach różni się od liczby kroków, slajd nie ma czasu albo pola `summary`,
- * napis jest mniejszy niż `MIN_TEXT_PX` albo wzór czy napis wychodzi poza slajd lub zachodzi na numer slajdu.
+ * Wynik: snapshots/NN-id-krokK.png, a z `--firefox` snapshots/firefox/NN-id-krokK.png. Najpierw idzie przez kroki
+ * do przodu, a potem wraca od ostatniego do pierwszego i porównuje obrazy, bo krok ma wyglądać tak samo z obu stron.
+ * Podane `id` zawężają zrzuty i porównanie treści do tych slajdów, a kolejności i brakujących slajdów wtedy nie sprawdza.
+ *
+ * Kończy się błędem, jeśli tytuł, czas, notatki, liczba kroków albo kolejność slajdów różnią się od `TRESC.md`, strona
+ * zgłosi błąd w konsoli albo sięgnie do sieci, slajd nie ma pola `summary`, napis jest mniejszy niż `MIN_TEXT_PX`,
+ * wzór czy napis wychodzi poza slajd lub zachodzi na numer slajdu, krok wygląda inaczej przy powrocie albo filmy lub
+ * gotowy plik ważą za dużo.
  */
 
+import { readdirSync, statSync } from 'node:fs';
 import { mkdir, rm } from 'node:fs/promises';
 import { resolve } from 'node:path';
-import { chromium } from 'playwright';
 import { clock } from '../src/slides/timing.js';
-import { goToStep, openDeck, reportErrors, root } from './deck.mjs';
+import { compareContent, compareSlides, readContent } from './content.mjs';
+import { goToStep, launchBrowser, openDeck, reportErrors, root } from './deck.mjs';
 
 /** Najmniejszy napis, który widać z końca sali: około 18 pkt na slajdzie o szerokości 960 pkt. */
 const MIN_TEXT_PX = 30;
 
-const outDir = resolve(root, 'snapshots');
-const only = new Set(process.argv.slice(2));
+/** Największa waga wszystkich filmów razem i gotowego pliku, w bajtach. */
+const MAX_FILMS_BYTES = 25e6;
+const MAX_DECK_BYTES = 40e6;
+
+const args = process.argv.slice(2);
+const inFirefox = args.includes('--firefox');
+const only = new Set(args.filter((arg) => arg !== '--firefox'));
+const outDir = resolve(root, 'snapshots', inFirefox ? 'firefox' : '');
 
 /**
  * Sprawdza napisy bieżącego slajdu i zwraca listę uwag. Działa w przeglądarce, więc nie sięga do niczego
@@ -41,32 +53,45 @@ function inspectInk(minPx) {
   return problems;
 }
 
+/** Sprawdza wagę filmów i gotowego pliku. Zwraca listę przekroczonych limitów. */
+function inspectWeight() {
+  const filmsDir = resolve(root, 'src/filmy');
+  const films = readdirSync(filmsDir).filter((name) => name.endsWith('.webm'));
+  const weights = [
+    ['filmy w src/filmy', films.reduce((sum, name) => sum + statSync(resolve(filmsDir, name)).size, 0), MAX_FILMS_BYTES],
+    ['dist/index.html', statSync(resolve(root, 'dist/index.html')).size, MAX_DECK_BYTES],
+  ];
+  const inMegabytes = (bytes) => `${(bytes / 1e6).toFixed(1)} MB`;
+  for (const [name, bytes, limit] of weights) console.log(`Waga: ${name} ${inMegabytes(bytes)} z ${inMegabytes(limit)}`);
+  return weights.filter(([, bytes, limit]) => bytes > limit).map(([name, bytes, limit]) => `${name}: ${inMegabytes(bytes)}, a limit to ${inMegabytes(limit)}`);
+}
+
 await rm(outDir, { recursive: true, force: true });
 await mkdir(outDir, { recursive: true });
 
-const browser = await chromium.launch();
-const errors = [];
+const browser = await launchBrowser(inFirefox ? 'firefox' : 'chromium');
+const errors = inspectWeight();
 const page = await openDeck(browser, errors);
 
 const { slides, totalTime } = await page.evaluate(() => ({ slides: window.__deck.slides, totalTime: window.__deck.totalTime }));
-for (const slide of slides) {
-  if (slide.clicks !== slide.steps) errors.push(`${slide.id}: ${slide.clicks} x [klik] w notatkach, a kroków animacji ${slide.steps}`);
-  if (!slide.timing) errors.push(`${slide.id}: brak czasu w src/slides/timing.js`);
-  if (!slide.summary) errors.push(`${slide.id}: brak pola summary (zapowiedź w notatkach poprzedniego slajdu)`);
-}
+const content = readContent();
+const chosen = slides.filter(({ id }) => only.has(id));
+errors.push(...(only.size ? compareSlides(chosen, content) : compareContent(slides, content)));
+for (const { id, summary } of slides) if (!summary) errors.push(`${id}: brak pola summary (zapowiedź w notatkach poprzedniego slajdu)`);
+for (const id of only) if (!slides.some((slide) => slide.id === id)) errors.push(`${id}: nie ma takiego slajdu w prezentacji`);
 console.log(`Plan czasu: ${clock(totalTime)}, slajdów: ${slides.length}`);
-let count = 0;
 
-for (const [h, slide] of slides.entries()) {
-  if (only.size && !only.has(slide.id)) continue;
-  for (let step = 0; step <= slide.steps; step++) {
-    await goToStep(page, h, step);
-    await page.screenshot({ path: resolve(outDir, `${String(h + 1).padStart(2, '0')}-${slide.id}-krok${step}.png`) });
-    errors.push(...(await page.evaluate(inspectInk, MIN_TEXT_PX)).map((problem) => `${slide.id}, krok ${step}: ${problem}`));
-    count++;
-  }
+const stops = slides.flatMap((slide, h) => (only.size && !only.has(slide.id) ? [] : Array.from({ length: slide.steps + 1 }, (_, step) => ({ h, id: slide.id, step }))));
+for (const stop of stops) {
+  await goToStep(page, stop.h, stop.step);
+  stop.shot = await page.screenshot({ path: resolve(outDir, `${String(stop.h + 1).padStart(2, '0')}-${stop.id}-krok${stop.step}.png`) });
+  errors.push(...(await page.evaluate(inspectInk, MIN_TEXT_PX)).map((problem) => `${stop.id}, krok ${stop.step}: ${problem}`));
+}
+for (const stop of stops.toReversed()) {
+  await goToStep(page, stop.h, stop.step);
+  if (!stop.shot.equals(await page.screenshot())) errors.push(`${stop.id}, krok ${stop.step}: inny obraz przy powrocie niż w drodze do przodu`);
 }
 
 await browser.close();
-console.log(`Zapisano ${count} zrzutów w ${outDir}`);
+console.log(`Zapisano ${stops.length} zrzutów w ${outDir}`);
 reportErrors(errors);

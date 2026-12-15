@@ -1,4 +1,4 @@
-"""Nagrywanie prawdziwego okna aplikacji: skrypt jeździ myszą po mapie i zmienia ustawienia, a okno liczy i maluje samo."""
+"""Nagrywanie prawdziwego okna aplikacji: skrypt jeździ myszą po mapie i zmienia ustawienia, a okno liczy i maluje klatki na jego polecenie."""
 
 from PySide6.QtCore import QEvent, QPointF, Qt
 from PySide6.QtGui import QImage, QMouseEvent
@@ -8,20 +8,22 @@ from heat2d.heat2d_config import DEFAULT_CONFIG_PATH
 from heat2d.heat2d_gui.heat2d_gui_panels import CENTIMETERS
 from heat2d.heat2d_gui.heat2d_gui_window import MainWindow
 from heat2d.heat2d_helpers.heat2d_helpers_config_file import fetch_simulation_config
-from heat2d.heat2d_records import SettingKey
+from heat2d.heat2d_records import FrameResult, SettingKey
 
 FILM_SIZE = (1600, 900)
 """Rozmiar okna i klatki nagrania."""
 
 
 class ApplicationRecorder:
-    """Okno aplikacji, które liczy i maluje jak zwykle, ale nie pokazuje się na ekranie.
+    """Okno aplikacji, które liczy i maluje jak zwykle, ale nie pokazuje się na ekranie i nie idzie samo do przodu.
 
+    Timer okna jest zatrzymany, a klatki woła `advance`. Gdyby tykał dalej, okno liczyłoby symulację także wtedy,
+    gdy skrypt zapisuje klatkę, i na filmie brakowałoby kawałków symulacji.
     Mysz wysyła do mapy ciepła prawdziwe zdarzenia Qt, więc działa ten sam kod co przy ręce użytkownika.
     """
 
     def __init__(self, changes: dict[SettingKey, float | str]) -> None:
-        """Otwiera okno z ustawieniami `changes` i uruchamia animację.
+        """Otwiera okno z ustawieniami `changes`, na początku symulacji, z włączoną animacją.
 
         Licznik FPS jest ukryty, bo robienie zrzutów spowalnia okno i licznik pokazywałby prędkość nagrywania.
         """
@@ -30,17 +32,31 @@ class ApplicationRecorder:
         self.window.resize(*FILM_SIZE)
         self.window._fps_label.hide()
         self.window.show()
-        self.window.queue_changes(changes)
-        self.window.controls.set_playing(True)
-        self.next_frame()
+        self.change(changes)
+        self.advance()
+        self.set_playing(True)
 
-    def next_frame(self) -> QImage:
-        """Czeka na następną klatkę okna i zwraca jej zrzut w rozmiarze `FILM_SIZE`."""
-        rendered: list[float] = []
-        connection = self.window.frame_rendered.connect(rendered.append)
-        while not rendered:
-            QApplication.processEvents()
-        self.window.frame_rendered.disconnect(connection)
+    @property
+    def frame(self) -> FrameResult:
+        """Bieżący stan symulacji w oknie."""
+        return self.window.session.current_frame()
+
+    def change(self, changes: dict[SettingKey, float | str]) -> None:
+        """Przestawia ustawienia na żywo. Okno zastosuje je w następnej klatce, tak jak po ruszeniu suwaka."""
+        self.window.queue_changes(changes)
+
+    def set_playing(self, playing: bool) -> None:
+        """Wciska przycisk startu albo pauzy. Na pauzie okno dalej stosuje zmiany ustawień, ale czas symulacji stoi."""
+        self.window.controls.set_playing(playing)
+
+    def advance(self) -> None:
+        """Liczy i maluje dokładnie jedną klatkę okna, a potem zatrzymuje timer, który okno ustawiło na następną."""
+        self.window._on_frame()
+        self.window._timer.stop()
+        QApplication.processEvents()
+
+    def grab(self) -> QImage:
+        """Zwraca zrzut okna w rozmiarze `FILM_SIZE`."""
         return self.window.grab().toImage().scaled(*FILM_SIZE, Qt.AspectRatioMode.IgnoreAspectRatio, Qt.TransformationMode.SmoothTransformation)
 
     def move_mouse(self, x_m: float, y_m: float) -> None:

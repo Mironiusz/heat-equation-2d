@@ -15,6 +15,7 @@ import '@fontsource/cmu-serif/700.css';
 import './styles/theme.css';
 
 import { bindFilms } from './components/film.js';
+import { holdMotion } from './lib/canvas.js';
 import { isRehearsal, startRehearsal } from './lib/rehearsal.js';
 import { addStepMarkers, bindTimelines, buildTimeline } from './lib/steps.js';
 import { token } from './lib/theme.js';
@@ -47,6 +48,13 @@ function renderSection(slide, number, endsAt, next) {
   section.innerHTML = `<div class="slide-frame">${slide.html}<div class="slide-no">${number}</div></div><aside class="notes">${renderNotes(slide, endsAt, next)}</aside>`;
   typeset(section.querySelector('.slide-frame'));
   return section;
+}
+
+/** Notatki slajdu jako czysty tekst w zapisie z `TRESC.md`, czyli z myślnikiem przed każdym punktem listy. */
+function plainText(html) {
+  const holder = document.createElement('template');
+  holder.innerHTML = html.replaceAll('</p>', '</p>\n').replaceAll('<li>', '<li>- ');
+  return holder.content.textContent;
 }
 
 /**
@@ -87,23 +95,26 @@ async function main() {
     plugins: [Notes],
   });
 
-  const steps = bindTimelines(deck, timelines);
+  const films = bindFilms(sections);
+  const steps = bindTimelines(deck, timelines, films.show);
+  await films.ready;
   await deck.initialize();
-  const films = bindFilms(deck);
   if (isRehearsal() && !deck.isPrintView()) startRehearsal(deck, slides);
 
   window.__deck = {
     reveal: deck,
     settle() {
+      holdMotion();
       steps.settle();
       return films.settle();
     },
     slides: slides.map((s, i) => ({
       id: s.id,
+      title: s.title,
+      notes: plainText(s.notes),
       steps: timelines.get(sections[i]).stepCount,
-      timing: TIMING[s.id] ?? 0,
+      timing: TIMING[s.id],
       summary: s.summary ?? '',
-      clicks: s.notes.split('[klik]').length - 1,
     })),
     totalTime: elapsed,
   };

@@ -1,10 +1,11 @@
 /**
- * Wspólne dla skryptów Playwright: otwarcie builda offline (dist/index.html) i przejście po krokach.
+ * Wspólne dla skryptów Playwright: uruchomienie przeglądarki, otwarcie builda offline (dist/index.html) i przejście po krokach.
  */
 
 import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { chromium, firefox } from 'playwright';
 
 export const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -13,6 +14,13 @@ export const deckName = JSON.parse(readFileSync(resolve(root, 'package.json'), '
 
 /** Przejście reveal.js między slajdami trwa 800 ms. */
 const TRANSITION_MS = 900;
+
+const BROWSERS = { chromium, firefox };
+
+/** Uruchamia przeglądarkę `name`: `chromium` albo `firefox`. */
+export function launchBrowser(name) {
+  return BROWSERS[name].launch();
+}
 
 /**
  * Otwiera prezentację w nowej karcie. Błędy strony i każde zapytanie do sieci (plik ma działać

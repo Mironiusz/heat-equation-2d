@@ -38,7 +38,12 @@ export function currentStep(section) {
   return section.querySelectorAll(`:scope > .${MARKER}.visible`).length;
 }
 
-export function bindTimelines(deck, timelines) {
+/**
+ * Podpina osie czasu slajdów pod zdarzenia reveal.js. Po każdej zmianie kroku woła `onStep(section, step, played)`,
+ * gdzie `played` mówi, czy krok się odgrywa (krok do przodu i wejście na początek slajdu), czy stan wskakuje od razu.
+ * Dzięki temu film na slajdzie korzysta z tej samej decyzji, a nie zgaduje jej drugi raz.
+ */
+export function bindTimelines(deck, timelines, onStep) {
   let playhead = null;
 
   function stop() {
@@ -46,25 +51,28 @@ export function bindTimelines(deck, timelines) {
     playhead = null;
   }
 
-  function jump(entry, step) {
+  function jump(section, step) {
+    const entry = timelines.get(section);
     stop();
     entry.tl.pause().seek(`s${step}`);
     entry.step = step;
+    onStep(section, step, false);
   }
 
-  function play(entry, step, { restart = false } = {}) {
+  /** Odgrywa krok od jego początku. Gdy poprzedni krok jeszcze trwa, jego animacja od razu skacze na koniec. */
+  function play(section, step) {
+    const entry = timelines.get(section);
     stop();
-    if (restart) entry.tl.pause().seek(0);
+    entry.tl.pause().seek(step ? `s${step - 1}` : 0);
     playhead = entry.tl.tweenTo(`s${step}`);
     entry.step = step;
+    onStep(section, step, true);
   }
 
   function enter(section) {
-    const entry = timelines.get(section);
-    if (!entry) return;
     const step = currentStep(section);
-    if (step === 0) play(entry, 0, { restart: true });
-    else jump(entry, step);
+    if (step === 0) play(section, 0);
+    else jump(section, step);
   }
 
   /**
@@ -74,19 +82,15 @@ export function bindTimelines(deck, timelines) {
   function onFragmentChange() {
     const section = deck.getCurrentSlide();
     const entry = timelines.get(section);
-    if (!entry) return;
     const step = currentStep(section);
     if (step === entry.step) return;
-    if (entry.step !== null && step === entry.step + 1) play(entry, step);
-    else jump(entry, step);
+    if (entry.step !== null && step === entry.step + 1) play(section, step);
+    else jump(section, step);
   }
 
   deck.on('ready', (event) => {
-    if (deck.isPrintView()) {
-      for (const entry of timelines.values()) entry.tl.seek(entry.tl.duration());
-      return;
-    }
-    enter(event.currentSlide);
+    if (deck.isPrintView()) for (const [section, entry] of timelines) jump(section, entry.stepCount);
+    else enter(event.currentSlide);
   });
   deck.on('slidechanged', (event) => enter(event.currentSlide));
   deck.on('fragmentshown', onFragmentChange);

@@ -31,6 +31,9 @@ const lookup = (table) => (v) => table[Math.max(0, Math.min(STEPS - 1, Math.roun
 /** Kolor `[r, g, b]` temperatury `v` od 0 (zimno) do 1 (gorąco). */
 export const inferno = lookup(expand(INFERNO));
 
+/** Odcień szarości `[r, g, b]` jasności `v` od 0 (czarny) do 1 (biały). */
+export const gray = lookup(expand(['000000', 'ffffff'].map(channels)));
+
 /** Kolor `[r, g, b]` odchylenia `v` od -1 do 1, zero jest czarne. */
 export const diverging = (() => {
   const color = lookup(expand(DIVERGING));

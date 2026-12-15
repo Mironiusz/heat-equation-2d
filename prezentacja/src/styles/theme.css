@@ -158,8 +158,8 @@ html.reveal-print .reveal .speaker-notes-pdf[data-layout='separate-page'] {
   box-sizing: border-box;
   padding: 60px 80px;
   font-family: var(--font-serif);
-  font-size: 30px;
-  line-height: 1.45;
+  font-size: 26px;
+  line-height: 1.35;
   color: var(--text);
 }
 
@@ -170,8 +170,12 @@ html.reveal-print .reveal .speaker-notes-pdf[data-layout='separate-page']::befor
   margin-bottom: 16px;
 }
 
-html.reveal-print .reveal .speaker-notes-pdf p {
-  margin: 0 0 14px;
+html.reveal-print .reveal .speaker-notes-pdf :is(p, ul) {
+  margin: 0 0 10px;
+}
+
+html.reveal-print .reveal .speaker-notes-pdf ul {
+  padding-left: 1.2em;
 }
 
 html.reveal-print .reveal .speaker-notes-pdf strong {

@@ -9,13 +9,12 @@
  */
 
 import { resolve } from 'node:path';
-import { chromium } from 'playwright';
-import { deckName, goToStep, openDeck, reportErrors, root } from './deck.mjs';
+import { deckName, goToStep, launchBrowser, openDeck, reportErrors, root } from './deck.mjs';
 
 /** Canvasy rysuje pętla requestAnimationFrame, więc dostają chwilę po ułożeniu stron. */
 const SETTLE_MS = 1500;
 
-const browser = await chromium.launch();
+const browser = await launchBrowser('chromium');
 const errors = [];
 
 /** PDF z widoku druku reveal.js (`query` wybiera wariant, np. z notatkami). */
