@@ -1,3 +1,6 @@
+import { gray, inferno } from '../lib/colormap.js';
+import { createHeatmap } from './heatmap.js';
+
 /** Zdjęcie jako pole temperatury: jasność piksela to temperatura, a rozmycie liczy ta sama pętla, którą widać na slajdzie. */
 
 /** Wczytuje zdjęcie jako kwadrat `size x size` jasności od 0 do 1, wierszami od góry. */
@@ -30,12 +33,23 @@ function blurOnce(u, size, ratio) {
   return next;
 }
 
+/** Obrazek `size x size` z polem `field` pomalowanym skalą `color`. */
+function tileOf(field, size, color) {
+  const tile = document.createElement('canvas');
+  tile.width = tile.height = size;
+  createHeatmap(size)(tile.getContext('2d'), field, { x: 0, y: 0, w: size, h: size, color });
+  return tile;
+}
+
 /**
  * Wczytuje kwadratowe zdjęcie, puszcza na nim `steps` obrotów pętli i pamięta `stops` stanów po drodze.
  *
- * Zwraca `fieldAt(progress)`: pole od ostrego zdjęcia (0) do stanu po wszystkich obrotach (1). Promień rozmycia rośnie
- * jak pierwiastek z liczby obrotów, więc stany są rozłożone tak, żeby równo z `progress` rósł promień, a nie liczba obrotów.
- * `ratio` musi być poniżej 0,25, bo powyżej pętla wybucha.
+ * Zwraca `paint(ctx, { x, y, w, h, show, heat, blur })`. `heat` to przejście z szarości w skalę temperatury, a `blur` prowadzi od
+ * ostrego zdjęcia (0) do stanu po wszystkich obrotach (1). Stany są pomalowane raz, na starcie, bo okno prezentera rysuje slajd
+ * w dwóch dodatkowych kopiach i kolorowanie w każdej klatce zabierało płynność wszystkim trzem.
+ *
+ * Promień rozmycia rośnie jak pierwiastek z liczby obrotów, więc stany są rozłożone tak, żeby równo z `blur` rósł promień,
+ * a nie liczba obrotów. `ratio` musi być poniżej 0,25, bo powyżej pętla wybucha.
  */
 export async function createPhotoBlur(source, { size, ratio, steps, stops }) {
   let field = await readBrightness(source, size);
@@ -44,10 +58,23 @@ export async function createPhotoBlur(source, { size, ratio, steps, stops }) {
     field = blurOnce(field, size, ratio);
     while (states.length < stops && Math.round(steps * (states.length / (stops - 1)) ** 2) <= step) states.push(field);
   }
-  return function fieldAt(progress) {
-    const at = progress * (stops - 1);
+  const sharp = tileOf(states[0], size, gray);
+  const tiles = states.map((state) => tileOf(state, size, inferno));
+  return function paint(ctx, { x, y, w, h, show, heat, blur }) {
+    const at = blur * (stops - 1);
     const low = Math.min(Math.floor(at), stops - 2);
-    const part = at - low;
-    return states[low].map((value, k) => value + (states[low + 1][k] - value) * part);
+    const layers = [
+      [sharp, heat < 1 ? show : 0],
+      [tiles[low], heat],
+      [tiles[low + 1], heat * (at - low)],
+    ];
+    ctx.save();
+    ctx.imageSmoothingQuality = 'high';
+    for (const [tile, alpha] of layers) {
+      if (!alpha) continue;
+      ctx.globalAlpha = alpha;
+      ctx.drawImage(tile, x, y, w, h);
+    }
+    ctx.restore();
   };
 }

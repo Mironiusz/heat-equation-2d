@@ -15,6 +15,12 @@ import { gsap } from 'gsap';
 
 const MARKER = 'step-marker';
 
+/**
+ * Przeglądarka nie rysuje zasłoniętego okna, a GSAP po takiej przerwie domyślnie dogrywa animację od miejsca, w którym stanęła.
+ * Prezentacja i okno prezentera rozjeżdżałyby się wtedy o czas zasłonięcia, więc animacje trzymają się zegara.
+ */
+gsap.ticker.lagSmoothing(0);
+
 export function buildTimeline(segments) {
   const tl = gsap.timeline({ paused: true });
   segments.forEach((segment, i) => {
@@ -59,10 +65,14 @@ export function bindTimelines(deck, timelines, onStep) {
     onStep(section, step, false);
   }
 
-  /** Odgrywa krok od jego początku. Gdy poprzedni krok jeszcze trwa, jego animacja od razu skacze na koniec. */
+  /**
+   * Odgrywa krok od jego początku. Gdy poprzedni krok jeszcze trwa, jego animacja od razu skacze na koniec.
+   * Zegar GSAP jest odświeżany tuż przed startem, bo w zasłoniętym oknie stoi i krok zacząłby się w przeszłości.
+   */
   function play(section, step) {
     const entry = timelines.get(section);
     stop();
+    gsap.ticker.tick();
     entry.tl.pause().seek(step ? `s${step - 1}` : 0);
     playhead = entry.tl.tweenTo(`s${step}`);
     entry.step = step;

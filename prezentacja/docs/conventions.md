@@ -81,7 +81,8 @@ Gotowe kształty: `strokePath`, `strokeFrame`, `drawDot`, `drawArrow`, `drawGrid
 - `createPlate(n)` i `createRod(n)` z `lib/modes.js` liczą płytkę i pręt w przeglądarce. `decompose` daje współczynniki drgań, a `compose(współczynniki, wzmocnienie)` pole w dowolnej chwili. Wzory na wzmocnienie dla rozwiązania dokładnego, Eulera i Cranka-Nicolsona są w docstringu pliku.
 - `sampleField` i `hotSpot` budują pole startowe.
 - `createHeatmap(n)` z `components/heatmap.js` maluje płaską mapę, a `drawSurface` z `components/surface.js` powierzchnię 3D. `drawSurface` zwraca rzut, którym można położyć na powierzchni punkt albo strzałkę.
-- `await createPhotoBlur(zdjęcie, { size, ratio, steps, stops })` z `components/photo.js` liczy rozmycie raz, przy starcie strony, i zwraca `fieldAt(postęp)` do malowania przez `createHeatmap`. `ratio` musi być poniżej 0,25.
+- `await createPhotoBlur(zdjęcie, { size, ratio, steps, stops })` z `components/photo.js` liczy i koloruje rozmycie raz, przy starcie strony, i zwraca `paint(ctx, { x, y, w, h, show, heat, blur })`. `ratio` musi być poniżej 0,25.
+- Okno prezentera rysuje slajd w dwóch dodatkowych kopiach, więc każda klatka kosztuje trzy razy tyle. Ciężkie obrazki przygotuj raz, przy starcie.
 - Siatka do liczenia w każdej klatce powinna mieć około 80 x 80. Górna granica powierzchni to 256 x 256.
 
 ## Filmy

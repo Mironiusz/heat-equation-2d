@@ -20,19 +20,19 @@ Stan dokumentu: 2026-12-15, gotowe wszystkie 16 slajdów, czeka na obejrzenie ca
 
 Wszystko uruchomione 2026-12-15 na 16 slajdach, czyli 46 krokach.
 
-| Sprawdzenie                                                      | Wynik                                                                                |
-| ---------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
-| `npm run lint`, `npm run build`                                  | przechodzą                                                                           |
-| `npm run snapshots`                                              | 46 zrzutów bez błędów, powrót daje co do piksela ten sam obraz                       |
-| to samo z `--firefox`                                            | tak samo                                                                             |
-| Zrzuty nowych slajdów                                            | obejrzane w Chromium, poprawki niżej                                                 |
-| Gotowy plik otwarty z dysku i przeklikany klawiszem              | 45 kliknięć od początku do końca, bez błędów w konsoli, liczniki idą równo z filmami |
-| `npm run pdf`                                                    | trzy pliki, najdłuższe notatki (`sasiedzi`) mieszczą się na jednej stronie           |
-| `make check`                                                     | przechodzi, 88 testów, 100% pokrycia `heat2d`                                        |
-| Wszystkie 9 generatorów filmów od zera, do katalogu tymczasowego | bez błędów w 3,5 minuty, pliki JSON z liczbami identyczne z gotowymi                 |
-| Waga                                                             | filmy 20,2 MB z 25 MB, `dist/index.html` 29,5 MB z 40 MB                             |
-| Płynność slajdu `rozmycie`                                       | Firefox do 13 ms na klatkę, Chromium bez karty graficznej zwykle 17 ms, czasem 33 ms |
-| Film: start, klik, krok wstecz, skok, szybkie klikanie           | sprawdzone przy kroku 3, zgodnie z D-009                                             |
+| Sprawdzenie                                                      | Wynik                                                                                                                                           |
+| ---------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `npm run lint`, `npm run build`                                  | przechodzą                                                                                                                                      |
+| `npm run snapshots`                                              | 46 zrzutów bez błędów, powrót daje co do piksela ten sam obraz                                                                                  |
+| to samo z `--firefox`                                            | tak samo                                                                                                                                        |
+| Zrzuty nowych slajdów                                            | obejrzane w Chromium, poprawki niżej                                                                                                            |
+| Gotowy plik otwarty z dysku i przeklikany klawiszem              | 45 kliknięć od początku do końca, bez błędów w konsoli, liczniki idą równo z filmami                                                            |
+| `npm run pdf`                                                    | trzy pliki, najdłuższe notatki (`sasiedzi`) mieszczą się na jednej stronie                                                                      |
+| `make check`                                                     | przechodzi, 88 testów, 100% pokrycia `heat2d`                                                                                                   |
+| Wszystkie 9 generatorów filmów od zera, do katalogu tymczasowego | bez błędów w 3,5 minuty, pliki JSON z liczbami identyczne z gotowymi                                                                            |
+| Waga                                                             | filmy 20,2 MB z 25 MB, `dist/index.html` 29,5 MB z 40 MB                                                                                        |
+| Okno prezentera na slajdzie `rozmycie`                           | w Chromium oba okna idą równo, także po symulowanym zasłonięciu jednego z nich, 240 klatek na sekundę, a przy procesorze 4 razy wolniejszym 235 |
+| Film: start, klik, krok wstecz, skok, szybkie klikanie           | sprawdzone przy kroku 3, zgodnie z D-009                                                                                                        |
 
 ## Znalezione i poprawione
 
@@ -42,6 +42,7 @@ Wszystko uruchomione 2026-12-15 na 16 slajdach, czyli 46 krokach.
 - `aplikacja`, `laminat-rekord`: zanim ruszył palnik, wykres aplikacji rozciągał błędy zaokrągleń (około 1e-12 °C) na całą wysokość i wyglądało to na zmianę temperatury. Palnik rusza od razu, a suwaki jadą na pauzie.
 - `plytka`: wzór stał tuż pod tytułem. Jest niżej, a podpisy mają równe odstępy.
 - Notatki w PDF: po przejściu na punkty listy wystawały na margines, a `sasiedzi` nie mieścił się na stronie. Pismo ma teraz 26 px zamiast 30.
+- Okno prezentera i prezentacja rozjeżdżały się o czas, przez który jedno okno było zasłonięte, a slajd `rozmycie` przy trzech kopiach gubił klatki. Animacje trzymają się teraz zegara (D-011), a etapy rozmycia są kolorowane raz, przy starcie.
 
 ## Decyzje podjęte przy kodzie
 

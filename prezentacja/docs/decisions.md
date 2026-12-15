@@ -61,3 +61,9 @@ Tytuły, czasy, tekst do powiedzenia i liczbę kliknięć zmieniamy najpierw w `
 Porównanie rozróżnia punkt listy i akapit, bo w oknie prezentera wyglądają inaczej.
 
 Napisów na samym slajdzie (tabele, wzory, podpisy) skrypt nie porównuje. Sprawdza się je na zrzutach.
+
+## D-011: animacje trzymają się zegara
+
+Przeglądarka nie rysuje zasłoniętego okna. GSAP po takiej przerwie domyślnie dogrywa animację od miejsca, w którym stanęła, więc prezentacja i okno prezentera rozjeżdżały się o cały czas zasłonięcia. `lib/steps.js` wyłącza to zachowanie (`lagSmoothing(0)`) i odświeża zegar GSAP przed startem kroku. Po odsłonięciu animacja jest od razu tam, gdzie w drugim oknie.
+
+Ceną jest to, że po długim przycięciu komputera animacja przeskakuje, zamiast się wydłużyć. Okna mogą się jeszcze różnić o kilkadziesiąt milisekund, a po szybkim podwójnym kliku z okna prezentera o około 0,4 s, bo tak reveal.js przekazuje kroki między oknami.

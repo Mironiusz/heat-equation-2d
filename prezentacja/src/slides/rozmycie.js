@@ -1,8 +1,6 @@
-import { createHeatmap } from '../components/heatmap.js';
 import { formula, glyphs, heading, lettering, stage, write } from '../components/ink.js';
 import { createPhotoBlur } from '../components/photo.js';
 import { layer, paintLayer, strokeFrame } from '../lib/canvas.js';
-import { gray } from '../lib/colormap.js';
 import { token } from '../lib/theme.js';
 import photo from '../zdjecia/rozmycie.jpg';
 import { STENCIL } from './wspolne.js';
@@ -12,12 +10,11 @@ const FRAME = { x: 520, y: 225, w: 560, h: 560 };
 
 /** Liczba `r` z linijki kodu, poniżej granicy 0,25, więc pętla nie wybucha. */
 const RATIO = 0.2;
-const SIZE = 420;
 
 /** Postęp rozmycia po pierwszym kliku: szczegóły już miękną, ale zdjęcie jest jeszcze czytelne. */
 const SOFT = 0.25;
 
-const blurredAt = await createPhotoBlur(photo, { size: SIZE, ratio: RATIO, steps: 600, stops: 33 });
+const paintPhoto = await createPhotoBlur(photo, { size: 420, ratio: RATIO, steps: 600, stops: 33 });
 
 /** Zdjęcie jako płytka: jasność piksela to temperatura, a rozmycie liczy naprawdę linijka, która stoi nad zdjęciem. */
 export default {
@@ -41,11 +38,8 @@ export default {
   animate(section) {
     const line = token('--line');
     const state = { show: 0, heat: 0, blur: 0 };
-    const paint = createHeatmap(SIZE);
     paintLayer(section, (ctx) => {
-      const field = blurredAt(state.blur);
-      if (state.heat < 1) paint(ctx, field, { ...FRAME, color: gray, alpha: state.show });
-      if (state.heat > 0) paint(ctx, field, { ...FRAME, alpha: state.heat });
+      paintPhoto(ctx, { ...FRAME, ...state });
       strokeFrame(ctx, FRAME, { color: line, alpha: state.show });
     });
     return [
