@@ -1,0 +1,28 @@
+{
+  "name": "rownanie-ciepla-2d",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Prezentacja projektu Równanie ciepła w 2D: reveal.js, animacje GSAP w stylu 3Blue1Brown, filmy z solvera heat2d, jeden plik HTML offline",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "snapshots": "node scripts/snapshots.mjs",
+    "pdf": "node scripts/pdf.mjs",
+    "format": "prettier --write .",
+    "lint": "prettier --check . && node scripts/style-check.mjs"
+  },
+  "dependencies": {
+    "@fontsource/cmu-serif": "^5.2.2",
+    "gsap": "^3.15.0",
+    "mathjax-full": "^3.2.2",
+    "reveal.js": "^6.0.2"
+  },
+  "devDependencies": {
+    "playwright": "1.63.0",
+    "prettier": "3.9.9",
+    "vite": "^8.3.0",
+    "vite-plugin-singlefile": "^2.3.3"
+  }
+}

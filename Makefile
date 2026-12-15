@@ -4,7 +4,7 @@ else
     PYTHON := venv/bin/python
 endif
 
-.PHONY: install run test lint format typecheck check measure-fps
+.PHONY: install run test lint format typecheck check measure-fps films
 
 install:
 	$(PYTHON) -m pip install -e ".[dev]"
@@ -32,3 +32,6 @@ check: lint typecheck test
 
 measure-fps:
 	$(PYTHON) tools/measure_frame_rate.py $(N)
+
+films:
+	$(PYTHON) prezentacja/filmy $(FILMS)

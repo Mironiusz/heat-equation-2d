@@ -66,7 +66,7 @@ make check
 `make check` uruchamia kolejno:
 
 - `make lint`: ruff (lint i formatowanie) oraz prettier dla plików `.md`,
-- `make typecheck`: mypy dla `heat2d/`, `tests/` i `tools/`,
+- `make typecheck`: mypy dla `heat2d/`, `tests/`, `tools/` i `prezentacja/filmy/`,
 - `make test`: pytest z pokryciem gałęzi dla logiki i numeryki (interfejs jest sprawdzany ręcznie).
 
 `make format` poprawia formatowanie Pythona i markdownu.
@@ -80,6 +80,10 @@ make measure-fps N="700 750 800 850"
 ```
 
 Dla każdego N skrypt otwiera prawdziwe, zmaksymalizowane okno z płytką do grzania, czterema panelami i wszystkimi siedmioma krzywymi bilansu mocy, ustawia jeden krok czasu na klatkę i przez 10 s (po 2 s rozgrzewki) liczy klatki. Wynik trzeba wpisać ręcznie do `GRID_NODES_FULL_LIMIT` w `heat2d/heat2d_config.py` razem z datą i wynikiem pomiaru w docstringu. Bieżąca wartość 750 pochodzi z pomiaru z 2026-12-10 na Windowsie z monitorem 120 Hz i została potwierdzona 2026-12-15 na Linuksie z Waylandem i monitorem 144 Hz. Na innym komputerze może być inna.
+
+## Prezentacja
+
+Katalog `prezentacja/` to osobny silnik slajdów w stylu filmów 3Blue1Brown, z własnym `package.json`. Filmy do slajdów renderuje z solvera i z okna aplikacji polecenie `make films`. Start i polecenia opisuje [prezentacja/README.md](prezentacja/README.md).
 
 ## Dokumentacja
 
