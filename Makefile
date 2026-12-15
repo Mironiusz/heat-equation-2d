@@ -1,4 +1,8 @@
-PYTHON := venv/Scripts/python.exe
+ifeq ($(OS),Windows_NT)
+    PYTHON := venv/Scripts/python.exe
+else
+    PYTHON := venv/bin/python
+endif
 
 .PHONY: install run test lint format typecheck check measure-fps
 
