@@ -3,6 +3,8 @@
 Uses fast diagonalization of the Crank-Nicolson system built from 1D lumped-mass operators.
 """
 
+import itertools
+
 import numpy as np
 import scipy.linalg as sla
 
@@ -64,7 +66,7 @@ def convergence() -> None:
         e = u - exact
         errs.append((np.max(np.abs(e)), np.sqrt(np.mean(e**2))))
         print(f"N={n:4d} steps={steps:4d} err_max={errs[-1][0]:.3e} err_rms={errs[-1][1]:.3e}")
-    for a, b in zip(errs, errs[1:], strict=False):
+    for a, b in itertools.pairwise(errs):
         print(f"order max={np.log2(a[0] / b[0]):.4f} rms={np.log2(a[1] / b[1]):.4f}")
 
 

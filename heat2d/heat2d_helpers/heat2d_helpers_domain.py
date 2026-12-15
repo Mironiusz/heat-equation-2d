@@ -1,4 +1,4 @@
-"""Reguły domenowe symulacji: granice parametrów, profil źródła, licznik kroków, błąd, energia, skale kolorów i nagrzewnica.
+"""Reguły domenowe symulacji: granice parametrów, profil źródła, licznik kroków, błąd, energia, bilans mocy, skale kolorów i nagrzewnica.
 
 Funkcje nie robią I/O i nie trzymają stanu, decydują wyłącznie na podstawie rekordów domenowych.
 """
@@ -19,10 +19,12 @@ from heat2d.heat2d_config import (
 from heat2d.heat2d_records import (
     ColorRange,
     ErrorNorms,
+    FrameResult,
     Grid,
     Material,
     PlateCoefficients,
     PlateSettings,
+    PowerBalance,
     ScenarioKind,
     SourceProfile,
     SourceSettings,
@@ -98,15 +100,43 @@ def resolve_plate_energy_j(field: np.ndarray, grid: Grid, coefficients: PlateCoe
     return coefficients.heat_capacity * float(np.vdot(grid.area_weights, field))
 
 
-def resolve_heat_loss_w(field: np.ndarray, grid: Grid, coefficients: PlateCoefficients) -> float:
-    """Zwraca moc oddawaną do otoczenia przez obie powierzchnie i krawędzie płytki, w W.
+def resolve_heat_loss_split_w(field: np.ndarray, grid: Grid, coefficients: PlateCoefficients) -> tuple[float, float]:
+    """Zwraca moc oddawaną do otoczenia osobno przez obie powierzchnie i przez krawędzie płytki, w W.
 
-    Suma ujścia przez powierzchnie `2h * w * (u - T_ot)` i przez krawędzie `h d * l * (u - T_ot)` po wszystkich węzłach.
+    Ujście przez powierzchnie to `suma(2h * w * (u - T_ot))`, a przez krawędzie `suma(h d * l * (u - T_ot))` po wszystkich węzłach.
     """
     excess = field - coefficients.ambient_c
     surface = coefficients.surface_loss * float(np.vdot(grid.area_weights, excess))
     edges = coefficients.edge_loss * float(np.vdot(grid.edge_lengths, excess))
+    return surface, edges
+
+
+def resolve_heat_loss_w(field: np.ndarray, grid: Grid, coefficients: PlateCoefficients) -> float:
+    """Zwraca moc oddawaną do otoczenia przez obie powierzchnie i krawędzie płytki razem, w W."""
+    surface, edges = resolve_heat_loss_split_w(field, grid, coefficients)
     return surface + edges
+
+
+def resolve_power_balance(frame: FrameResult) -> PowerBalance | None:
+    """Zwraca moce średnie klatki: ciepło jej kroków podzielone przez ich czas `steps * dt`.
+
+    `energy_rate_w` to różnica energii płytki na końcu i na początku klatki przez ten sam czas, a obie energie
+    są liczone tymi samymi współczynnikami, więc zmiana materiału albo grubości na żywo nie daje skoku.
+    Klatka bez kroków (pauza, odświeżenie po restarcie, tempo mniejsze od kroku czasu) nie ma punktu bilansu i daje `None`.
+    """
+    if frame.steps == 0:
+        return None
+    duration = frame.duration_s
+    return PowerBalance(
+        time=frame.time,
+        supplied_w=frame.energy_supplied_j / duration,
+        source_w=frame.heat_source_j / duration,
+        heater_w=frame.heat_heater_j / duration,
+        lost_w=frame.energy_lost_j / duration,
+        surface_w=frame.heat_surface_j / duration,
+        edges_w=frame.heat_edges_j / duration,
+        energy_rate_w=(frame.energy_j - frame.energy_start_j) / duration,
+    )
 
 
 def resolve_over_limit(max_temperature_c: float, material: Material) -> bool:

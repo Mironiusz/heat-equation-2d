@@ -1,4 +1,4 @@
-"""Testy sesji symulacji: stan startowy, skutki zmian ustawień, nagrzewnica i ograniczenia płytki."""
+"""Testy sesji symulacji: stan startowy, skutki zmian ustawień, nagrzewnica, ograniczenia płytki i składowe bilansu klatki."""
 
 import numpy as np
 import pytest
@@ -172,3 +172,34 @@ def test_academic_frame_reports_error_and_fixed_unit_scale(simulation_config: Si
     assert frame.fixed_color_range == ColorRange(0.0, 1.0)
     assert (frame.energy_j, frame.energy_supplied_j, frame.energy_lost_j) == (0.0, 0.0, 0.0)
     assert not frame.over_limit
+
+
+def test_frame_splits_supplied_and_lost_heat(simulation_config: SimulationConfig) -> None:
+    """Klatka niesie czas kroków, energię na początku i ciepło osobno ze źródła, nagrzewnicy, powierzchni i krawędzi."""
+    session = SimulationSession(simulation_config)
+    session.apply_changes({SettingKey.GRID_NODES: 41.0})
+    heater = HeaterInput(True, 0.1, 0.1)
+    previous = session.advance_frame(heater)
+    frame = session.advance_frame(heater)
+    time_step = session.settings.time_step
+    assert frame.steps > 0
+    assert frame.duration_s == pytest.approx(frame.steps * time_step)
+    assert frame.heat_heater_j == pytest.approx(20.0 * frame.duration_s)
+    assert frame.heat_source_j == 0.0
+    assert frame.energy_start_j == previous.energy_j
+    assert frame.heat_surface_j > 0.0
+    assert frame.heat_edges_j > 0.0
+    assert frame.heat_surface_j + frame.heat_edges_j == frame.energy_lost_j
+    assert frame.heat_source_j + frame.heat_heater_j == frame.energy_supplied_j
+
+
+def test_current_frame_has_no_heat_and_starts_at_its_energy(simulation_config: SimulationConfig) -> None:
+    """Klatka bez kroku ma zerowy czas kroków, zerowe ciepła i energię na początku równą energii płytki."""
+    session = SimulationSession(simulation_config)
+    session.apply_changes({SettingKey.SCENARIO: ScenarioKind.COOLING.value, SettingKey.GRID_NODES: 30.0})
+    session.advance_frame(_IDLE_HEATER)
+    frame = session.current_frame()
+    assert (frame.steps, frame.duration_s) == (0, 0.0)
+    assert (frame.heat_source_j, frame.heat_heater_j, frame.heat_surface_j, frame.heat_edges_j) == (0.0, 0.0, 0.0, 0.0)
+    assert frame.energy_j > 0.0
+    assert frame.energy_start_j == frame.energy_j

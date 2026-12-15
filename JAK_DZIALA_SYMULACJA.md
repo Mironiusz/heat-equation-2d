@@ -1,6 +1,6 @@
 # Jak działa symulacja
 
-Stan dokumentu: 2026-12-11
+Stan dokumentu: 2026-12-15
 
 Ten dokument tłumaczy po ludzku, co dzieje się w aplikacji: skąd się bierze fizyka, co robi każdy suwak, jak czytać wykresy i jak komputer to wszystko liczy. Wzory są tu po to, żeby je zrozumieć, a nie wyprowadzać. Pełne wyprowadzenia, dyskretyzacja i warunki stabilności są w [heat2d/MODULE_ALGORITHM.md](heat2d/MODULE_ALGORITHM.md), a instalacja i uruchomienie w [README.md](README.md).
 
@@ -133,11 +133,11 @@ Aplikacja pilnuje, żeby $\mathrm{Bi}$ nie przekroczyło 0.1. Więcej o tym w cz
 
 ![Płytka do grzania po starcie, z podświetlonym kołem nagrzewnicy](img/plytka_do_grzania_start.png)
 
-Tak wygląda okno po uruchomieniu: scenariusz "Płytka do grzania", pauza, jednorodna aluminiowa płytka 20 C i podświetlone koło nagrzewnicy pod kursorem. Z lewej jest panel sterowania, z prawej mapa ciepła, powierzchnia 3D i wykres w czasie, na dole pasek stanu.
+Tak wygląda okno po uruchomieniu: scenariusz "Płytka do grzania", pauza, jednorodna aluminiowa płytka 20 C i podświetlone koło nagrzewnicy pod kursorem. Z lewej jest panel sterowania, z prawej u góry mapa ciepła i powierzchnia 3D, pod nimi wykres w czasie i obok niego wykres bilansu mocy, na dole pasek stanu. Nad wykresem bilansu stoją kreski, bo nie policzono jeszcze żadnego kroku.
 
 Ogólna zasada działania suwaków:
 
-- część zmian startuje symulację od nowa: scenariusz, siatka, wymiary płytki, bok i środek źródła. Czas wraca do zera, a wykres zaczyna się od nowa,
+- część zmian startuje symulację od nowa: scenariusz, siatka, wymiary płytki, bok i środek źródła. Czas wraca do zera, a wykres w czasie i wykres bilansu zaczynają się od nowa,
 - reszta działa od razu na bieżącej płytce, bez zerowania czasu,
 - temperatura początkowa działa dopiero od następnego startu (resetu),
 - każdy scenariusz pamięta swoje ustawienia, więc po powrocie do niego wszystko jest tak, jak było.
@@ -206,7 +206,8 @@ Na zrzucie nagrzewnica o mocy 50 W była prowadzona po łuku od lewego dolnego r
 
 ### Widok i eksport
 
-- **Mapa ciepła, Powierzchnia 3D, Wykres w czasie** - każdy panel można wyłączyć. Wyłączony panel nie jest rysowany, co trochę podnosi FPS.
+- **Mapa ciepła, Powierzchnia 3D, Wykres w czasie, Bilans mocy** - każdy panel można wyłączyć. Wyłączony panel nie jest rysowany, co trochę podnosi FPS. Wykres w czasie i bilans mocy dzielą dolny pas po połowie (podział da się przeciągnąć myszą), a gdy jeden z nich jest wyłączony, drugi zajmuje cały pas.
+- **Krzywe bilansu** - siedem checkboxów, które wybierają krzywe na wykresie bilansu mocy (opis w części 3). Po starcie zaznaczone są tylko "Dostarczona" i "Oddana". Przełączenie działa od razu, także w trakcie animacji, a włączona krzywa pokazuje cały przebieg od ostatniego restartu, bo historia jest zapisywana dla wszystkich krzywych. Stan checkboxów nie zmienia się przy restarcie ani przy zmianie scenariusza, a w scenariuszu akademickim cała grupa jest wyszarzona.
 - **Skala kolorów** - stała albo automatyczna, opis w części 3.
 - **Zapisz widok do PNG** - zapisuje zrzut całego okna do katalogu `output/`. Symulacja się nie zatrzymuje.
 
@@ -250,6 +251,99 @@ W scenariuszach z płytką wykres pokazuje temperaturę w czasie w trzech stały
 ![Element z grzaniem w cyklu 60 s / 60 s](img/element_cykl_wykres.png)
 
 Tu widać cykl źródła: przez 60 s źródło grzeje i środek źródła (fioletowa linia) szybko idzie w górę, potem przez 60 s jest wyłączone i temperatura spada. Krawędź i róg płytki idą za środkiem z opóźnieniem i mniejszym wychyleniem. Cała płytka powoli się nagrzewa z cyklu na cykl, aż średnia moc źródła (2.5 W) zrówna się z mocą oddawaną do powietrza. Źródło leży na środku płytki, więc krzywa "środek" pokrywa się z krzywą "środek źródła" i jest pod nią schowana.
+
+### Wykres bilansu mocy
+
+Wykres obok wykresu w czasie to rachunek mocy płytki: ile watów do niej wchodzi, ile oddaje powietrzu i ile z tej różnicy zostaje w niej jako ciepło. Oś pozioma to czas od ostatniego restartu w sekundach, a oś pionowa moc w watach, wspólna dla wszystkich krzywych. Szara przerywana linia to 0 W. Nad wykresem stoją bieżące moce zaznaczonych krzywych z dwoma miejscami po przecinku. Po restarcie, dopóki nie policzy się pierwszy krok, w miejscu liczb stoją kreski, a w pauzie liczby zostają z ostatniej policzonej klatki. W scenariuszu akademickim zamiast wykresu stoi napis, bo w postaci bezwymiarowej energii się nie liczy.
+
+![Element z grzaniem przy stałej mocy po 900 s, wszystkie krzywe bilansu](img/element_bilans_rownowaga.png)
+
+Krzywe włącza się checkboxami w grupie "Krzywe bilansu". Czerwienie to moc, która wchodzi do płytki, błękity to moc, która z niej wychodzi, a zieleń to zmiana energii:
+
+- **Dostarczona** (czerwona, gruba) - cała moc wchodząca do płytki: źródło elementu plus nagrzewnica,
+- **Źródło elementu** (czerwona, przerywana) - moc kwadratowego źródła z suwaka "Moc P", w cyklu na zmianę pełna i zero,
+- **Nagrzewnica** (czerwona, kropkowana) - moc nagrzewnicy, która trafiła do płytki. Jest zerem, gdy przycisk myszy jest puszczony,
+- **Oddana** (niebieska, gruba) - cała moc oddawana powietrzu: przez powierzchnie plus przez krawędzie,
+- **Przez powierzchnie** (niebieska, przerywana) - moc oddawana przez górną i dolną powierzchnię płytki,
+- **Przez krawędzie** (niebieska, kropkowana) - moc oddawana przez cztery krawędzie,
+- **dE/dt** (zielona, cienka) - jak szybko rośnie energia cieplna płytki. Wartość ujemna oznacza, że płytka stygnie.
+
+Energia płytki to suma ciepła zgromadzonego w każdym jej kawałku:
+
+$$
+E = \rho c \, d \int u \, \mathrm{d}A
+$$
+
+- $E$ to energia cieplna płytki w J, liczona względem 0 C,
+- $\rho c \, d$ to gęstość razy ciepło właściwe razy grubość, czyli ile J trzeba, żeby ogrzać metr kwadratowy płytki o 1 K,
+- $u$ to temperatura w danym miejscu płytki,
+- $\int \dots \, \mathrm{d}A$ to suma po całej powierzchni płytki: każdy mały kawałek o polu $\mathrm{d}A$ dokłada swoją temperaturę razy swoje pole.
+
+Moce oddawane powietrzu to prawo stygnięcia Newtona z części 1, zsumowane po płytce:
+
+$$
+P_{pow} = \int 2 h \, (u - T_{ot}) \, \mathrm{d}A , \qquad P_{kr} = \oint h \, d \, (u - T_{ot}) \, \mathrm{d}l
+$$
+
+- $P_{pow}$ to moc oddawana przez powierzchnie, a $P_{kr}$ przez krawędzie, obie w W,
+- $h$ to współczynnik przejmowania ciepła z suwaka, a 2 przy nim to dwie powierzchnie płytki,
+- $u - T_{ot}$ to różnica między temperaturą płytki w danym miejscu a temperaturą powietrza $T_{ot}$,
+- $\oint \dots \, \mathrm{d}l$ to suma wzdłuż obwodu płytki: każdy odcinek krawędzi o długości $\mathrm{d}l$ dokłada swoją moc,
+- $d$ to grubość płytki, bo krawędź jest paskiem o wysokości $d$, więc odcinek $\mathrm{d}l$ ma pole $d \, \mathrm{d}l$.
+
+Wszystko spina bilans: co wchodzi, minus co wychodzi, zostaje w płytce.
+
+$$
+\frac{\mathrm{d}E}{\mathrm{d}t} = P_{zr} + P_n - P_{pow} - P_{kr}
+$$
+
+- $\frac{\mathrm{d}E}{\mathrm{d}t}$ to tempo zmiany energii płytki w W, czyli zielona krzywa,
+- $P_{zr}$ to moc źródła elementu, a $P_n$ moc nagrzewnicy, która trafiła na płytkę. Ich suma to czerwona gruba krzywa,
+- $P_{pow} + P_{kr}$ to niebieska gruba krzywa.
+
+Zielona krzywa jest więc zawsze czerwoną grubą minus niebieską grubą. Testy sprawdzają, że w każdej klatce zgadza się to z dokładnością do miliardowej części mocy.
+
+Każdy punkt wykresu to średnia z jednej klatki animacji: ciepło policzone w krokach tej klatki podzielone przez czas tych kroków.
+
+$$
+P_k = \frac{Q_k}{n_k \, \Delta t}
+$$
+
+- $P_k$ to moc pokazana dla klatki numer $k$,
+- $Q_k$ to ciepło w J policzone w krokach tej klatki,
+- $n_k$ to liczba kroków w klatce, ta sama co "kroki/klatkę" na pasku stanu,
+- $\Delta t$ to krok czasu z suwaka.
+
+Tak samo $\mathrm{d}E/\mathrm{d}t$ to energia płytki na końcu klatki minus energia na jej początku, podzielone przez $n_k \, \Delta t$. Obie energie są liczone z bieżącym materiałem i grubością, więc zmiana materiału na żywo, która zmienia energię płytki bez żadnego przepływu ciepła, nie daje na zielonej krzywej skoku. Klatka bez kroków (pauza, tempo mniejsze od kroku czasu) nie dodaje punktu.
+
+**Dlaczego dostarczona i oddana się schodzą.** Na zrzucie jest element z grzaniem przy profilu stałym, z tempem podniesionym do 5 s, żeby szybciej dojść do 900 s. Źródło daje cały czas 5 W. Na starcie płytka ma temperaturę powietrza, więc nic nie oddaje i cała moc idzie w ogrzewanie: $\mathrm{d}E/\mathrm{d}t$ startuje od prawie 5 W. Im cieplejsza płytka, tym więcej oddaje, więc niebieska krzywa rośnie, a zielona maleje. Płytka grzeje się, dopóki oddana nie zrówna się z dostarczoną. Wtedy $\mathrm{d}E/\mathrm{d}t = 0$ i temperatura przestaje rosnąć, czyli płytka jest w równowadze. Jak szybko do niej dochodzi, mówi stała czasowa całej płytki:
+
+$$
+\tau = \frac{C}{G} , \qquad C = \rho c \, d \, A , \qquad G = 2 h A + h \, d \, L
+$$
+
+- $\tau$ to stała czasowa w s: po czasie $\tau$ różnica między dostarczoną a oddaną spada do około 37% początkowej, a po $3 \tau$ do 5%,
+- $C$ to pojemność cieplna całej płytki w J/K, czyli ile J trzeba, żeby ogrzać ją całą o 1 K,
+- $A$ to pole płytki, a $L$ jej obwód,
+- $G$ to o ile W płytka oddaje więcej za każdy kelwin nadwyżki nad temperaturą powietrza: $2 h A$ przez obie powierzchnie i $h \, d \, L$ przez krawędzie.
+
+Wzór zakłada, że cała płytka ma jedną temperaturę, więc to szacunek. Dla elementu (aluminium 10 x 10 cm, 1.6 mm, $h = 10$) wychodzi $C = 39$ J/K, $G = 0.206$ W/K i $\tau \approx 189$ s. Na zrzucie po 900 s, czyli prawie po $5 \tau$, oddana to 4.96 W wobec 5.00 W dostarczonej, a $\mathrm{d}E/\mathrm{d}t$ to 0.04 W. Różnica 0.86% zgadza się z szacunkiem, bo aluminium szybko wyrównuje temperaturę w płytce. W cyklu 60 s / 60 s dostarczona przeskakuje między 5 W a 0 W, a oddana rośnie gładko i nie dogania dostarczonej, bo 60 s grzania to za mało wobec $\tau$. Zielona krzywa zmienia znak przy każdym przełączeniu: w fazie grzania płytka się nagrzewa, a w przerwie stygnie.
+
+**Dlaczego krawędzie dają tylko kilka procent.** Krawędź to wąski pasek o wysokości równej grubości płytki, a powierzchnie to dwa razy cała płytka. Gdy płytka ma wszędzie tę samą temperaturę, krawędzie oddają taki ułamek mocy oddanej:
+
+$$
+\frac{d \, L}{2 A + d \, L}
+$$
+
+- $d \, L$ to pole wszystkich krawędzi: grubość razy obwód,
+- $2 A$ to pole obu powierzchni,
+- mianownik to całe pole, przez które płytka oddaje ciepło.
+
+$h$ i nadwyżka temperatury stoją tak samo w mocy przez powierzchnie i przez krawędzie, więc się skracają: udział krawędzi zależy tylko od kształtu płytki, a nie od $h$, materiału ani temperatury. W elemencie to 3.1%, w stygnięciu 2.9%, a w płytce do grzania 2.0%. Na zrzucie krawędzie oddają 0.15 W z 4.96 W. W stygnięciu na starcie oddana to około 74 W, z czego około 72 W przez powierzchnie i 2.2 W przez krawędzie. Dlatego niebieska kropkowana krzywa leży prawie płasko przy zerze, a jej dokładną wartość widać w liczbach nad wykresem. To lekcja o cienkiej płytce: ciepło ucieka prawie wyłącznie przez powierzchnie.
+
+**Kiedy oddana jest ujemna.** Gdy powietrze jest cieplejsze od płytki, $u - T_{ot}$ jest ujemne, więc płytka nie oddaje ciepła, tylko je pobiera. Niebieska krzywa schodzi wtedy pod szarą linię 0 W, a oś pionowa sama rozszerza się w dół. Przykład: w płytce do grzania w 20 C podnieś na żywo temperaturę otoczenia do 50 C. Płytka do grzania ma $G = 0.816$ W/K, a powietrze jest o 30 K cieplejsze, więc oddana od razu spada do około $-0.816 \cdot 30 \approx -24$ W, a $\mathrm{d}E/\mathrm{d}t$ jest dodatnie, bo płytka ogrzewa się od powietrza. Tak samo dzieje się, gdy płytka w stygnięciu wystygnie, a temperatura otoczenia pójdzie w górę ponad jej temperaturę.
+
+**Dlaczego nagrzewnica przy krawędzi daje mniej, niż pokazuje suwak.** Nagrzewnica rozkłada moc z suwaka w kole wokół kursora, najwięcej w środku koła. Gdy całe koło leży na płytce, płytka dostaje całą moc: przy 20 W krzywa "Nagrzewnica" pokazuje 20.00 W. Gdy koło wystaje za krawędź, część mocy wypada poza płytkę i nigdzie nie trafia, jak płomień palnika trzymanego przy brzegu blachy. Przy promieniu 10 mm i środku koła 3 mm od lewej krawędzi płytka dostaje około 15 W z 20 W. To nie błąd: suwak ustawia moc samej nagrzewnicy, a wykres pokazuje moc, która naprawdę weszła do płytki.
 
 ### Wykres błędu (scenariusz akademicki)
 

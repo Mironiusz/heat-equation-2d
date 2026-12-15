@@ -53,7 +53,7 @@ def time_it(fn, repeats: int) -> float:
 def bench(n: int, dt: float) -> None:
     """Print setup and per-step timings of the three solvers for an n x n grid."""
     t0 = time.perf_counter()
-    a, b, (mx, kx, wx) = build_2d(n, dt)
+    a, b, (mx, kx, _wx) = build_2d(n, dt)
     t_build = (time.perf_counter() - t0) * 1e3
     u = 20.0 + np.random.default_rng(0).random(n * n)
     rhs = b @ u

@@ -1,10 +1,10 @@
 # HEAT2D_ALGORITHM
 
-Stan dokumentu: 2026-12-11
+Stan dokumentu: 2026-12-15
 
 ## Cel algorytmu
 
-Algorytm liczy w czasie rzeczywistym rozkład temperatury w płaskiej prostokątnej płytce, której temperatura zmienia się przez przewodzenie w płaszczyźnie, oddawanie ciepła do otoczenia przez obie powierzchnie i krawędzie oraz moc lokalnego źródła i nagrzewnicy prowadzonej myszą. Wynikiem każdej klatki animacji jest pole temperatury na węzłach siatki po przesunięciu czasu o zadane tempo, razem z wartościami w punktach kontrolnych, energią płytki, błędem względem rozwiązania dokładnego (w scenariuszu akademickim) i ostrzeżeniem o temperaturze granicznej materiału.
+Algorytm liczy w czasie rzeczywistym rozkład temperatury w płaskiej prostokątnej płytce, której temperatura zmienia się przez przewodzenie w płaszczyźnie, oddawanie ciepła do otoczenia przez obie powierzchnie i krawędzie oraz moc lokalnego źródła i nagrzewnicy prowadzonej myszą. Wynikiem każdej klatki animacji jest pole temperatury na węzłach siatki po przesunięciu czasu o zadane tempo, razem z wartościami w punktach kontrolnych, energią płytki i składowymi jej bilansu, błędem względem rozwiązania dokładnego (w scenariuszu akademickim) i ostrzeżeniem o temperaturze granicznej materiału.
 
 ## Pojęcia domenowe
 
@@ -144,7 +144,7 @@ Krok czasu to złożenie prawej strony $R$ i rozwiązanie $u^{n+1} = V_x \left[ 
 2. Uruchom scenariusz płytka do grzania z ustawieniami z pliku: zbuduj siatkę, współczynniki równania, solver w bazie własnej, rozkład mocy źródła i punkty kontrolne, ustaw pole początkowe, czas 0, pustą skalę stałą i nowy numer startu. Tryb nagrzewnicy jest włączony, animacja stoi w pauzie.
 3. Na początku każdej klatki zastosuj zmiany ustawień zebrane od poprzedniej klatki. Zmiana geometrii, siatki, scenariusza albo źródła restartuje symulację, zmiana materiału, $h$, grubości, temperatury otoczenia albo kroku czasu przebudowuje solver na bieżącym polu, a zmiana temperatury początkowej czeka na następny start.
 4. Jeśli animacja leci, przesuń czas o tempo: wykonaj tyle pełnych kroków Cranka-Nicolsona, ile mieści się w tempie plus reszcie z poprzedniej klatki, z mocą źródła z profilu i mocą nagrzewnicy z pozycji myszy. W pauzie pole i czas stoją.
-5. Złóż wynik klatki: maksimum, punkty kontrolne, błąd albo ostrzeżenie o temperaturze granicznej, rozszerzoną skalę stałą i energie. Okno rysuje z niego widoczne panele i pasek stanu.
+5. Złóż wynik klatki: maksimum, punkty kontrolne, błąd albo ostrzeżenie o temperaturze granicznej, rozszerzoną skalę stałą, energię płytki na początku i na końcu klatki oraz ciepło kroków rozbite na źródło, nagrzewnicę, powierzchnie i krawędzie. Okno rysuje z niego widoczne panele i pasek stanu, a panel bilansu zamienia ciepła klatki na moce średnie.
 
 ## Szczegółowa kolejność klatki
 
@@ -162,15 +162,15 @@ Nagrzewnica grzeje tylko wtedy, gdy tryb nagrzewnicy jest włączony, lewy przyc
 
 ### 4. Kroki czasu
 
-W każdym kroku moc źródła jest liczona na jego początku i końcu z profilu: stała albo pełna moc w pierwszych `cycle_on` sekundach każdego okresu `cycle_on + cycle_off` i zero w pozostałej części. Solver składa prawą stronę i rozwiązuje układ w bazie własnej. Równolegle sumowane są trapezem w czasie ciepło dostarczone (źródło i nagrzewnica na płytce) i ciepło oddane (powierzchnie i krawędzie).
+Przed pierwszym krokiem liczona jest energia płytki na początku klatki, współczynnikami po zmianach zastosowanych w punkcie 1, czyli tymi samymi, którymi będzie liczona energia na końcu klatki. W każdym kroku moc źródła jest liczona na jego początku i końcu z profilu: stała albo pełna moc w pierwszych `cycle_on` sekundach każdego okresu `cycle_on + cycle_off` i zero w pozostałej części. Solver składa prawą stronę i rozwiązuje układ w bazie własnej. Równolegle sumowane są osobno, trapezem w czasie, cztery składowe ciepła: ze źródła, z nagrzewnicy na płytce (stała moc razy $\Delta t$), oddane przez powierzchnie i oddane przez krawędzie.
 
 ### 5. Wynik klatki
 
-W scenariuszu akademickim liczone jest rozwiązanie dokładne i błąd maksymalny oraz RMS po węzłach wnętrza, a skala kolorów jest stała $[0, 1]$. W scenariuszach SI liczone są: ostrzeżenie (najwyższa temperatura powyżej temperatury granicznej materiału), skala stała i energia płytki $C \sum w_i u_i$.
+W scenariuszu akademickim liczone jest rozwiązanie dokładne i błąd maksymalny oraz RMS po węzłach wnętrza, a skala kolorów jest stała $[0, 1]$. W scenariuszach SI liczone są: ostrzeżenie (najwyższa temperatura powyżej temperatury granicznej materiału), skala stała i energia płytki $C \sum w_i u_i$ na końcu klatki. Wynik niesie też czas kroków klatki $n_k \Delta t$, energię na początku klatki i cztery składowe ciepła z punktu 4. Klatka bez kroków ma zerowe ciepła i energię na początku równą energii na końcu.
 
 ### 6. Rysowanie
 
-Mapa ciepła dostaje pełne pole, powierzchnia 3D pole przerzedzone do najwyżej 200 węzłów na bok, obie z tą samą skalą (stałą albo automatyczną). Wykres w czasie dopisuje punkt, a po zmianie numeru startu zaczyna od nowa. Panele wyłączone przez użytkownika nie są rysowane.
+Mapa ciepła dostaje pełne pole, powierzchnia 3D pole przerzedzone do najwyżej 200 węzłów na bok, obie z tą samą skalą (stałą albo automatyczną). Wykres w czasie dopisuje punkt, a po zmianie numeru startu zaczyna od nowa. Panel bilansu mocy w klatce z $n_k > 0$ krokami dzieli każde ciepło przez czas kroków $n_k \Delta t$ i dopisuje siedem mocy: dostarczoną (źródło plus nagrzewnica), ze źródła, z nagrzewnicy, oddaną (powierzchnie plus krawędzie), przez powierzchnie, przez krawędzie oraz $\mathrm{d}E/\mathrm{d}t = (E_{koniec} - E_{początek}) / (n_k \Delta t)$. Klatka bez kroków nie dopisuje punktu, a po zmianie numeru startu historia bilansu zaczyna się od nowa. Historia obejmuje wszystkie krzywe, a dane wykresu dostają tylko krzywe zaznaczone w panelu sterowania. W scenariuszu akademickim panel pokazuje napis zamiast wykresu. Panele wyłączone przez użytkownika nie są rysowane. Wszystkie widoczne panele i pasek stanu malują się razem, w jednej rundzie malowania okna na klatkę.
 
 ## Reguły domenowe
 
@@ -188,6 +188,6 @@ Mapa ciepła dostaje pełne pole, powierzchnia 3D pole przerzedzone do najwyżej
 
 Pasek stanu pokazuje czas symulacji (w sekundach albo bezwymiarowy), liczbę kroków w ostatniej klatce, FPS policzone z klatek ostatniej sekundy, najwyższą temperaturę i ostrzeżenie o temperaturze granicznej. "kroki/klatkę: 0" przy tempie mniejszym od $\Delta t$ jest normalne, bo krok wykona się w jednej z kolejnych klatek.
 
-Wynik klatki niesie energię płytki oraz ciepło dostarczone i oddane w tej klatce. Okno ich nie pokazuje, służą testom bilansu energii. W scenariuszu akademickim pola energii są zerowe, a błąd jest ustawiony tylko tam.
+Wynik klatki niesie energię płytki na początku i na końcu klatki oraz ciepło kroków rozbite na cztery składowe. Okno pokazuje je jako moce na wykresie bilansu mocy, a testy sprawdzają nimi bilans energii. Obie energie są liczone tymi samymi współczynnikami, więc zmiana materiału albo grubości na żywo, która zmienia energię płytki bez przepływu ciepła, nie daje skoku $\mathrm{d}E/\mathrm{d}t$. W scenariuszu akademickim energie i ciepła są zerowe, a błąd jest ustawiony tylko tam.
 
-Testy sprawdzają: rząd zbieżności z par siatek $N = 17, 33, 65, 129$ przy $\Delta t = \Delta x / 4$ w przedziale $[1.9, 2.1]$, bilans energii z resztą względną najwyżej $10^{-9}$ we wszystkich scenariuszach SI, równowagę elementu przy stałej mocy z $|P_{oddana} - P| / P \le 10^{-6}$ oraz zgodność kroku z faktoryzacją macierzy rzadkiej do $10^{-10}$.
+Testy sprawdzają: rząd zbieżności z par siatek $N = 17, 33, 65, 129$ przy $\Delta t = \Delta x / 4$ w przedziale $[1.9, 2.1]$, bilans energii z resztą względną najwyżej $10^{-9}$ we wszystkich scenariuszach SI, bilans mocy w każdej klatce (składowe sumują się do mocy dostarczonej i oddanej z resztą $10^{-12}$, a $|\mathrm{d}E/\mathrm{d}t - (P_d - P_o)| \le 10^{-9} \max(|P_d|, |P_o|)$, także w klatce zmiany materiału i grubości na żywo, w której $\mathrm{d}E/\mathrm{d}t$ różni się od poprzedniej klatki o mniej niż 5%), równowagę elementu przy stałej mocy z $|P_{oddana} - P| / P \le 10^{-6}$ oraz zgodność kroku z faktoryzacją macierzy rzadkiej do $10^{-10}$.

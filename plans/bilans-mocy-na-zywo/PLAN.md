@@ -188,17 +188,17 @@ Istniejące testy zostają bez zmian i muszą przejść (PRD, Zależności). Now
 
 ## Status wdrożenia
 
-| Krok | Stan         |
-| ---- | ------------ |
-| 1    | do zrobienia |
-| 2    | do zrobienia |
-| 3    | do zrobienia |
-| 4    | do zrobienia |
-| 5    | do zrobienia |
-| 6    | do zrobienia |
-| 7    | do zrobienia |
-| 8    | do zrobienia |
-| 9    | do zrobienia |
+| Krok | Stan |
+| ---- | ---- |
+| 1    | zrobione 2026-12-14: `make check` przechodzi, eksport PNG na Waylandzie zawiera powierzchnię 3D, pomiar bazowy N = 750 daje 21.4-25.9 FPS, czyli poniżej 30 już przed zmianą |
+| 2    | zrobione 2026-12-15 |
+| 3    | zrobione 2026-12-15: kryteria 6-8 przechodzą |
+| 4    | zrobione 2026-12-15 |
+| 5    | zrobione 2026-12-15: kryteria 1-5 i 9-15 sprawdzone skryptem na prawdziwym oknie. Poprawka spoza Zakresu zmian: etykieta wartości `TimePlotPanel` zawija się (wspólna funkcja `_join_readout` z twardymi spacjami i łącznikiem po ukośniku), bo bez tego cztery punkty kontrolne elementu rozpychały lewą połowę dolnego pasa do 676 px |
+| 6    | zrobione 2026-12-15. Bez poprawek kryterium 16 nie przechodziło przy żadnej siatce, także przy N = 200 (26.8 FPS), bo na Waylandzie okno malowało się pięć razy na klatkę. To trzeci przypadek decyzji 17. Autor zdecydował o poprawce malowania spoza Zakresu zmian: jedna runda malowania na klatkę (`MainWindow._on_frame`, `apply_scene_changes` w trzech panelach pyqtgraph) i `smooth=True` w `SurfacePanel`. Po poprawce mediana N = 750 to 33.0 FPS (9 z 10 przebiegów co najmniej 30), a N = 800 to 29.6 FPS. `GRID_NODES_FULL_LIMIT` zostaje 750, a jego docstring opisuje nowy pomiar |
+| 7    | zrobione 2026-12-15 |
+| 8    | zrobione 2026-12-15, czeka na akceptację autora (kryterium 18) |
+| 9    | `make check` bez błędów, wyniki listy ręcznej w [attachments/POMIARY.md](attachments/POMIARY.md). Otwarte: kryterium 18 |
 
 ## Definition of Done
 

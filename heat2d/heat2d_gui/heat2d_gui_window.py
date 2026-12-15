@@ -12,7 +12,7 @@ from PySide6.QtWidgets import QApplication, QLabel, QMainWindow, QMessageBox, QS
 from heat2d.heat2d_config import DEFAULT_CONFIG_PATH, FRAME_INTERVAL_MS, OUTPUT_DIR
 from heat2d.heat2d_gui.heat2d_gui_controls import ControlPanel, PanelName
 from heat2d.heat2d_gui.heat2d_gui_export import ExportError, apply_png_export
-from heat2d.heat2d_gui.heat2d_gui_panels import CENTIMETERS, DIMENSIONLESS, HeatMapPanel, SurfacePanel, TimePlotMode, TimePlotPanel
+from heat2d.heat2d_gui.heat2d_gui_panels import CENTIMETERS, DIMENSIONLESS, HeatMapPanel, PowerBalancePanel, SurfacePanel, TimePlotMode, TimePlotPanel
 from heat2d.heat2d_helpers.heat2d_helpers_config_file import SimulationConfigError, fetch_simulation_config
 from heat2d.heat2d_helpers.heat2d_helpers_domain import resolve_auto_color_range
 from heat2d.heat2d_logic import SimulationSession
@@ -25,6 +25,7 @@ _WINDOW_SIZE = (1600, 950)
 _SPLIT_CONTROLS_VIEW = (430, 1170)
 _SPLIT_MAP_SURFACE = (585, 585)
 _SPLIT_PANELS_PLOT = (560, 390)
+_SPLIT_PLOT_BALANCE = (585, 585)
 
 
 def run_app(config_path: Path = DEFAULT_CONFIG_PATH) -> int:
@@ -46,10 +47,11 @@ def run_app(config_path: Path = DEFAULT_CONFIG_PATH) -> int:
 
 
 class MainWindow(QMainWindow):
-    """Okno symulacji: panel sterowania, trzy panele wizualizacji i pasek stanu.
+    """Okno symulacji: panel sterowania, cztery panele wizualizacji i pasek stanu.
 
     Timer co `FRAME_INTERVAL_MS` woła klatkę: najpierw stosuje zmiany zebrane od poprzedniej klatki, potem liczy
-    klatkę (albo tylko odświeża stan w pauzie) i rysuje widoczne panele. Obliczenia idą w wątku GUI.
+    klatkę (albo tylko odświeża stan w pauzie) i rysuje widoczne panele, wszystkie w jednej rundzie malowania.
+    Obliczenia idą w wątku GUI.
     Stan odtwarzania należy do okna i nie zmienia się przy restarcie symulacji.
     """
 
@@ -73,7 +75,13 @@ class MainWindow(QMainWindow):
         self._heat_map = HeatMapPanel()
         self._surface = SurfacePanel()
         self._time_plot = TimePlotPanel()
-        self._panels: dict[str, QWidget] = {PanelName.MAP: self._heat_map, PanelName.SURFACE: self._surface, PanelName.PLOT: self._time_plot}
+        self._balance = PowerBalancePanel()
+        self._panels: dict[str, QWidget] = {
+            PanelName.MAP: self._heat_map,
+            PanelName.SURFACE: self._surface,
+            PanelName.PLOT: self._time_plot,
+            PanelName.BALANCE: self._balance,
+        }
         self._build_layout()
         self._build_status_bar()
         self._connect_controls()
@@ -99,7 +107,10 @@ class MainWindow(QMainWindow):
         self._pending.update(changes)
 
     def _build_layout(self) -> None:
-        """Układa panel sterowania z przewijaniem po lewej, mapę i 3D u góry po prawej, wykres w czasie pod nimi."""
+        """Układa panel sterowania z przewijaniem po lewej, mapę i 3D u góry po prawej, wykres w czasie i bilans mocy pod nimi.
+
+        Każda para paneli stoi w swoim splitterze, więc ukryty panel oddaje miejsce sąsiadowi bez dodatkowego kodu.
+        """
         scroll = QScrollArea()
         scroll.setWidget(self._controls)
         scroll.setWidgetResizable(True)
@@ -108,13 +119,17 @@ class MainWindow(QMainWindow):
         top.addWidget(self._heat_map)
         top.addWidget(self._surface)
         top.setSizes(list(_SPLIT_MAP_SURFACE))
-        right = QSplitter(Qt.Orientation.Vertical)
-        right.addWidget(top)
-        right.addWidget(self._time_plot)
-        right.setSizes(list(_SPLIT_PANELS_PLOT))
+        bottom = QSplitter(Qt.Orientation.Horizontal)
+        bottom.addWidget(self._time_plot)
+        bottom.addWidget(self._balance)
+        bottom.setSizes(list(_SPLIT_PLOT_BALANCE))
+        self._view_area = QSplitter(Qt.Orientation.Vertical)
+        self._view_area.addWidget(top)
+        self._view_area.addWidget(bottom)
+        self._view_area.setSizes(list(_SPLIT_PANELS_PLOT))
         main = QSplitter(Qt.Orientation.Horizontal)
         main.addWidget(scroll)
-        main.addWidget(right)
+        main.addWidget(self._view_area)
         main.setSizes(list(_SPLIT_CONTROLS_VIEW))
         main.setStretchFactor(1, 1)
         self.setCentralWidget(main)
@@ -140,6 +155,7 @@ class MainWindow(QMainWindow):
         self._controls.color_mode_changed.connect(self._on_color_mode_changed)
         self._controls.grid_limit_changed.connect(self._on_grid_limit_changed)
         self._controls.heater_mode_changed.connect(self._on_heater_mode_changed)
+        self._controls.balance_curve_toggled.connect(self._balance.set_curve_visible)
 
     def _sync_controls(self) -> None:
         """Pokazuje stan sesji w panelu sterowania i ustawia nagrzewnicę na mapie."""
@@ -178,7 +194,27 @@ class MainWindow(QMainWindow):
         self.statusBar().showMessage(f"Zapisano {path}", _EXPORT_MESSAGE_MS)
 
     def _on_frame(self) -> None:
-        """Jedna klatka: zmiany, krok symulacji albo odświeżenie stanu, rysowanie i pasek stanu."""
+        """Jedna klatka: zmiany, krok symulacji albo odświeżenie stanu, rysowanie i pasek stanu w jednej rundzie malowania.
+
+        Na czas klatki obszar wizualizacji i pasek stanu nie odświeżają się, a wykresy przeliczają swoje sceny od razu.
+        Włączenie odświeżania na końcu maluje wszystko razem. Bez tego na Waylandzie okno malowało się i składało
+        osobno po każdym wykresie, kilka razy na klatkę.
+        """
+        frozen = (self._view_area, self.statusBar())
+        for widget in frozen:
+            widget.setUpdatesEnabled(False)
+        try:
+            self._render_frame()
+        finally:
+            for widget in frozen:
+                widget.setUpdatesEnabled(True)
+        now = time.perf_counter()
+        interval = now - self._last_frame_time
+        self._last_frame_time = now
+        self.frame_rendered.emit(interval)
+
+    def _render_frame(self) -> None:
+        """Stosuje zmiany, liczy klatkę albo odświeża stan w pauzie, rysuje widoczne panele i pasek stanu."""
         self._apply_pending()
         frame = self._session.advance_frame(self._heat_map.heater_input()) if self._playing else self._session.current_frame()
         if frame.generation != self._generation:
@@ -190,11 +226,10 @@ class MainWindow(QMainWindow):
         if self._surface.isVisible():
             self._surface.update_field(frame.field, color_range, grid)
         self._time_plot.append(frame)
+        self._balance.append(frame)
         self._update_status(frame)
-        now = time.perf_counter()
-        interval = now - self._last_frame_time
-        self._last_frame_time = now
-        self.frame_rendered.emit(interval)
+        for panel in (self._heat_map, self._time_plot, self._balance):
+            panel.apply_scene_changes()
 
     def _apply_pending(self) -> None:
         """Stosuje zmiany zebrane od poprzedniej klatki i zlecony restart, a potem synchronizuje panel sterowania."""
@@ -208,12 +243,13 @@ class MainWindow(QMainWindow):
         self._sync_controls()
 
     def _reset_panels(self, frame: FrameResult) -> None:
-        """Po restarcie ustawia jednostki osi i zaczyna wykres w czasie od nowa w trybie bieżącego scenariusza."""
+        """Po restarcie ustawia jednostki osi i zaczyna wykres w czasie i bilans mocy od nowa w trybie bieżącego scenariusza."""
         self._generation = frame.generation
         academic = self._session.settings.plate is None
         unit = DIMENSIONLESS if academic else CENTIMETERS
         self._heat_map.set_length_unit(unit)
         self._surface.set_length_unit(unit)
+        self._balance.reset(not academic)
         if academic:
             self._time_plot.reset(TimePlotMode.ERROR, _ERROR_LABELS, "-")
         else:

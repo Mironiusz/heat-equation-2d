@@ -6,7 +6,7 @@ Wartości startowe scenariuszy i tabela materiałów nie leżą tutaj, tylko w `
 from collections.abc import Mapping
 from pathlib import Path
 
-from heat2d.heat2d_records import ChangeEffect, ColorRange, ScenarioKind, SettingKey, SliderRange
+from heat2d.heat2d_records import BalanceCurve, ChangeEffect, ColorRange, ScenarioKind, SettingKey, SliderRange
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 """Korzeń repozytorium, liczony od położenia pakietu."""
@@ -34,6 +34,20 @@ SCENARIO_LABELS: Mapping[ScenarioKind, str] = {
 }
 """Polskie nazwy scenariuszy pokazywane w interfejsie."""
 
+BALANCE_CURVE_LABELS: Mapping[BalanceCurve, str] = {
+    BalanceCurve.SUPPLIED: "Dostarczona",
+    BalanceCurve.SOURCE: "Źródło elementu",
+    BalanceCurve.HEATER: "Nagrzewnica",
+    BalanceCurve.LOST: "Oddana",
+    BalanceCurve.SURFACE: "Przez powierzchnie",
+    BalanceCurve.EDGES: "Przez krawędzie",
+    BalanceCurve.ENERGY_RATE: "dE/dt",
+}
+"""Polskie nazwy krzywych wykresu bilansu mocy w checkboxach, legendzie i etykiecie wartości."""
+
+BALANCE_CURVES_AT_START = frozenset({BalanceCurve.SUPPLIED, BalanceCurve.LOST})
+"""Krzywe bilansu widoczne po uruchomieniu aplikacji."""
+
 FRAME_INTERVAL_MS = 16
 """Okres timera klatek w ms (około 60 FPS), timer typu `Qt.TimerType.PreciseTimer`."""
 
@@ -46,9 +60,11 @@ GRID_NODES_LIMIT_DEFAULT = 200
 GRID_NODES_FULL_LIMIT = 750
 """Pełny limit siatki (węzły na dłuższym boku): największe N co 50, przy którym okno trzyma co najmniej 30 FPS.
 
-Pomiar `tools/measure_frame_rate.py` z 2026-12-10 (płytka do grzania, jeden krok na klatkę, okno zmaksymalizowane,
-trzy panele, monitor 120 Hz): N = 700 -> 32.6 FPS, 750 -> 31.1 FPS (w pierwszym przebiegu 30.2 FPS),
-800 -> 28.6 FPS, 850 -> 28.2 FPS. Na innym komputerze wynik może być inny.
+Pomiar `tools/measure_frame_rate.py` z 2026-12-15 (Linux z Waylandem, monitor 144 Hz, płytka do grzania, jeden krok
+na klatkę, okno zmaksymalizowane, cztery panele i siedem krzywych bilansu), mediany z 6 przebiegów (dla 750 z 10):
+N = 700 -> 36.9 FPS, 750 -> 33.0 FPS (od 27.6 do 35.3, 9 z 10 przebiegów co najmniej 30), 800 -> 29.6 FPS,
+850 -> 29.3 FPS. Poprzedni pomiar z 2026-12-10 na Windowsie z monitorem 120 Hz i trzema panelami też dał 750.
+Na innym komputerze wynik może być inny.
 """
 
 HEAT_TRANSFER_MAX_W_M2K = 100.0

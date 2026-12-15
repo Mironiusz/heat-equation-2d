@@ -22,6 +22,8 @@ from PySide6.QtWidgets import (
 
 from heat2d.heat2d_config import (
     AMBIENT_TEMPERATURE_RANGE,
+    BALANCE_CURVE_LABELS,
+    BALANCE_CURVES_AT_START,
     CYCLE_RANGE,
     GRID_NODES_FULL_LIMIT,
     GRID_NODES_LIMIT_DEFAULT,
@@ -41,7 +43,7 @@ from heat2d.heat2d_config import (
 )
 from heat2d.heat2d_helpers.heat2d_helpers_domain import resolve_heat_transfer_max
 from heat2d.heat2d_logic import SimulationSession
-from heat2d.heat2d_records import ColorScaleMode, PlateSettings, ScenarioKind, SettingKey, SliderRange, SourceProfile, SourceSettings
+from heat2d.heat2d_records import BalanceCurve, ColorScaleMode, PlateSettings, ScenarioKind, SettingKey, SliderRange, SourceProfile, SourceSettings
 
 _SLIDER_STEPS = 1000
 _CM = 100.0
@@ -56,9 +58,10 @@ class PanelName(StrEnum):
     MAP = "map"
     SURFACE = "surface"
     PLOT = "plot"
+    BALANCE = "balance"
 
 
-_PANEL_LABELS = {PanelName.MAP: "Mapa ciepła", PanelName.SURFACE: "Powierzchnia 3D", PanelName.PLOT: "Wykres w czasie"}
+_PANEL_LABELS = {PanelName.MAP: "Mapa ciepła", PanelName.SURFACE: "Powierzchnia 3D", PanelName.PLOT: "Wykres w czasie", PanelName.BALANCE: "Bilans mocy"}
 
 
 class _ValueSlider(QWidget):
@@ -186,12 +189,14 @@ class ControlPanel(QWidget):
     color_mode_changed = Signal(object)
     grid_limit_changed = Signal(bool)
     heater_mode_changed = Signal(bool)
+    balance_curve_toggled = Signal(object, bool)
 
     def __init__(self, material_names: Mapping[str, str]) -> None:
         """Buduje grupy kontrolek, a materiały do wyboru bierze z tabeli konfiguracji (klucz -> nazwa)."""
         super().__init__()
         self._syncing = False
         self._sliders: dict[SettingKey, _ValueSlider] = {}
+        self._balance_checks: dict[BalanceCurve, QCheckBox] = {}
         layout = QVBoxLayout(self)
         layout.addWidget(self._build_scenario_group())
         layout.addWidget(self._build_playback_group())
@@ -200,6 +205,7 @@ class ControlPanel(QWidget):
         layout.addWidget(self._build_source_group())
         layout.addWidget(self._build_heater_group())
         layout.addWidget(self._build_view_group())
+        layout.addWidget(self._build_balance_group())
         layout.addWidget(self._build_export_group())
         layout.addStretch(1)
 
@@ -225,6 +231,7 @@ class ControlPanel(QWidget):
         self._plate_group.setEnabled(settings.plate is not None)
         self._source_group.setEnabled(settings.source is not None)
         self._heater_group.setEnabled(kind in HEATER_SCENARIOS)
+        self._balance_group.setEnabled(settings.plate is not None)
         self._syncing = False
 
     def set_grid_limit_full(self, full: bool) -> None:
@@ -234,6 +241,10 @@ class ControlPanel(QWidget):
     def set_playing(self, playing: bool) -> None:
         """Ustawia przycisk start/pauza tak, jakby kliknął go użytkownik."""
         self._play_button.setChecked(playing)
+
+    def set_balance_curve_checked(self, curve: BalanceCurve, checked: bool) -> None:
+        """Przestawia checkbox krzywej bilansu tak, jakby zrobił to użytkownik (używane przez narzędzie pomiaru FPS)."""
+        self._balance_checks[curve].setChecked(checked)
 
     def _resolve_grid_range(self, kind: ScenarioKind, grid_limit_full: bool) -> SliderRange:
         """Zakres suwaka siatki: od minimum scenariusza do limitu 200 albo pełnego."""
@@ -379,7 +390,7 @@ class ControlPanel(QWidget):
         return self._heater_group
 
     def _build_view_group(self) -> QGroupBox:
-        """Grupa widoku: widoczność trzech paneli i tryb skali kolorów."""
+        """Grupa widoku: widoczność czterech paneli i tryb skali kolorów."""
         group = QGroupBox("Widok")
         form = QFormLayout(group)
         for name, label in _PANEL_LABELS.items():
@@ -391,6 +402,22 @@ class ControlPanel(QWidget):
         color_combo.currentIndexChanged.connect(lambda _index: self.color_mode_changed.emit(ColorScaleMode(str(color_combo.currentData()))))
         form.addRow("Skala kolorów", color_combo)
         return group
+
+    def _build_balance_group(self) -> QGroupBox:
+        """Grupa krzywych bilansu mocy: siedem checkboxów w kolejności `BalanceCurve`, zaznaczone krzywe startowe.
+
+        Stan checkboxów to ustawienie widoku, więc restart i zmiana scenariusza go nie zmieniają, a w scenariuszu
+        akademickim grupa jest tylko wyszarzona.
+        """
+        self._balance_group = QGroupBox("Krzywe bilansu")
+        form = QFormLayout(self._balance_group)
+        for curve in BalanceCurve:
+            check = QCheckBox(BALANCE_CURVE_LABELS[curve])
+            check.setChecked(curve in BALANCE_CURVES_AT_START)
+            check.toggled.connect(lambda checked, toggled=curve: self.balance_curve_toggled.emit(toggled, checked))
+            self._balance_checks[curve] = check
+            form.addRow(check)
+        return self._balance_group
 
     def _build_export_group(self) -> QGroupBox:
         """Grupa eksportu bieżącego widoku do PNG."""

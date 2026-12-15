@@ -1,4 +1,4 @@
-"""Testy reguł domenowych: granice parametrów, cykl źródła, licznik kroków, błąd, energia, skale kolorów i nagrzewnica."""
+"""Testy reguł domenowych: granice parametrów, cykl źródła, licznik kroków, błąd, energia, bilans mocy, skale kolorów i nagrzewnica."""
 
 import math
 from dataclasses import replace
@@ -12,19 +12,39 @@ from heat2d.heat2d_helpers.heat2d_helpers_domain import (
     resolve_error_norms,
     resolve_exact_academic,
     resolve_fixed_color_range,
+    resolve_heat_loss_split_w,
     resolve_heat_loss_w,
     resolve_heat_transfer_max,
     resolve_heater_mode,
     resolve_over_limit,
     resolve_plate_energy_j,
+    resolve_power_balance,
     resolve_source_in_plate,
     resolve_source_power_w,
     resolve_steps_for_frame,
 )
-from heat2d.heat2d_records import ColorRange, PlateSettings, ScenarioKind, SimulationConfig, SourceProfile, SourceSettings
+from heat2d.heat2d_records import BalanceCurve, ColorRange, FrameResult, PlateSettings, ScenarioKind, SimulationConfig, SourceProfile, SourceSettings
 
 _CYCLE_SOURCE = SourceSettings(power_w=5.0, profile=SourceProfile.CYCLE, size_m=0.02, center_x_m=0.05, center_y_m=0.05, cycle_on_s=60.0, cycle_off_s=40.0)
 _PLATE = PlateSettings("aluminum", 0.10, 0.08, 0.002, 20.0, 20.0, 10.0)
+_FRAME = FrameResult(
+    generation=1,
+    time=12.4,
+    steps=4,
+    duration_s=0.4,
+    field=np.zeros((2, 2)),
+    max_temperature=0.0,
+    probe_values=(),
+    error=None,
+    over_limit=False,
+    fixed_color_range=ColorRange(20.0, 30.0),
+    energy_j=1000.6,
+    energy_start_j=1000.0,
+    heat_source_j=2.0,
+    heat_heater_j=0.8,
+    heat_surface_j=1.2,
+    heat_edges_j=0.04,
+)
 
 
 def test_heat_transfer_max_is_fixed_for_metals_and_biot_for_fr4(simulation_config: SimulationConfig) -> None:
@@ -99,6 +119,40 @@ def test_energy_and_heat_loss(simulation_config: SimulationConfig) -> None:
     expected_loss = 2 * 10.0 * 0.008 * 10.0 + 10.0 * 0.002 * 0.36 * 10.0
     assert resolve_heat_loss_w(field, grid, coefficients) == pytest.approx(expected_loss)
     assert resolve_heat_loss_w(np.full(grid.shape, 20.0), grid, coefficients) == pytest.approx(0.0)
+
+
+def test_heat_loss_split_separates_surfaces_and_edges(simulation_config: SimulationConfig) -> None:
+    """Pole jednorodne 10 K nad otoczeniem oddaje `2h * A * 10` przez powierzchnie i `h d * L * 10` przez krawędzie, razem tyle co suma."""
+    coefficients = build_plate_coefficients(simulation_config.materials["aluminum"], _PLATE)
+    grid = build_grid(_PLATE.width_m, _PLATE.height_m, 21, False)
+    field = np.full(grid.shape, 30.0)
+    surface, edges = resolve_heat_loss_split_w(field, grid, coefficients)
+    assert surface == pytest.approx(2 * 10.0 * 0.008 * 10.0)
+    assert edges == pytest.approx(10.0 * 0.002 * 0.36 * 10.0)
+    assert surface + edges == pytest.approx(resolve_heat_loss_w(field, grid, coefficients), rel=1e-15)
+
+
+def test_power_balance_divides_frame_heat_by_duration() -> None:
+    """Moce klatki to jej ciepła przez czas kroków, `dE/dt` to różnica energii przez ten czas, a `values()` idzie w kolejności krzywych."""
+    balance = resolve_power_balance(_FRAME)
+    assert balance is not None
+    assert balance.time == 12.4
+    assert (balance.supplied_w, balance.lost_w, balance.energy_rate_w) == pytest.approx((7.0, 3.1, 1.5))
+    expected = {
+        BalanceCurve.SUPPLIED: 7.0,
+        BalanceCurve.SOURCE: 5.0,
+        BalanceCurve.HEATER: 2.0,
+        BalanceCurve.LOST: 3.1,
+        BalanceCurve.SURFACE: 3.0,
+        BalanceCurve.EDGES: 0.1,
+        BalanceCurve.ENERGY_RATE: 1.5,
+    }
+    assert dict(zip(BalanceCurve, balance.values(), strict=True)) == pytest.approx(expected)
+
+
+def test_power_balance_is_none_for_frame_without_steps() -> None:
+    """Klatka bez kroków nie daje punktu bilansu."""
+    assert resolve_power_balance(replace(_FRAME, steps=0, duration_s=0.0, heat_source_j=0.0, heat_heater_j=0.0, heat_surface_j=0.0, heat_edges_j=0.0)) is None
 
 
 def test_over_limit_compares_with_material_limit(simulation_config: SimulationConfig) -> None:

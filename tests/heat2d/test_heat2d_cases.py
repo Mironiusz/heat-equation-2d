@@ -1,4 +1,4 @@
-"""Testy scenariuszowe: zachowanie symulacji opisane kryteriami akceptacji PRD (4-8 i 11)."""
+"""Testy scenariuszowe: zachowanie symulacji opisane kryteriami akceptacji PRD (4-8 i 11) i bilans mocy na klatkę (kryteria 6-8 PRD bilansu mocy)."""
 
 import itertools
 import math
@@ -7,10 +7,10 @@ import numpy as np
 import pytest
 
 from heat2d.heat2d_helpers.heat2d_helpers_builders import build_academic_coefficients, build_grid, build_plate_coefficients
-from heat2d.heat2d_helpers.heat2d_helpers_domain import resolve_error_norms, resolve_exact_academic, resolve_heat_loss_w
+from heat2d.heat2d_helpers.heat2d_helpers_domain import resolve_error_norms, resolve_exact_academic, resolve_heat_loss_w, resolve_power_balance
 from heat2d.heat2d_helpers.heat2d_helpers_solver import build_crank_nicolson_solver
 from heat2d.heat2d_logic import SimulationSession
-from heat2d.heat2d_records import ErrorNorms, FrameResult, HeaterInput, ScenarioKind, SettingKey, SimulationConfig, SourceProfile
+from heat2d.heat2d_records import ErrorNorms, FrameResult, HeaterInput, PowerBalance, ScenarioKind, SettingKey, SimulationConfig, SourceProfile
 
 _IDLE_HEATER = HeaterInput(False, 0.0, 0.0)
 _CONVERGENCE_GRIDS = (17, 33, 65, 129)
@@ -19,6 +19,9 @@ _ORDER_RANGE = (1.9, 2.1)
 _ENERGY_TOLERANCE = 1e-9
 _EQUILIBRIUM_RATE = 1e-9
 _EQUILIBRIUM_TOLERANCE = 1e-6
+_SPLIT_TOLERANCE = 1e-12
+_POWER_BALANCE_TOLERANCE = 1e-9
+_LIVE_CHANGE_JUMP = 0.05
 
 
 def _academic_error(grid_nodes: int) -> ErrorNorms:
@@ -40,6 +43,21 @@ def _run_until(session: SimulationSession, time_s: float) -> FrameResult:
     while session.time < time_s - 1e-9:
         frame = session.advance_frame(_IDLE_HEATER)
     return frame
+
+
+def _require_balance(frame: FrameResult) -> PowerBalance:
+    """Bilans mocy klatki z krokami, brak bilansu oznacza błąd testu."""
+    balance = resolve_power_balance(frame)
+    assert balance is not None
+    return balance
+
+
+def _assert_balance_closes(balance: PowerBalance) -> None:
+    """Składowe sumują się do dostarczonej i oddanej, a `dE/dt` równa się dostarczonej minus oddanej (kryterium 6)."""
+    assert abs(balance.source_w + balance.heater_w - balance.supplied_w) <= _SPLIT_TOLERANCE * abs(balance.supplied_w)
+    assert abs(balance.surface_w + balance.edges_w - balance.lost_w) <= _SPLIT_TOLERANCE * abs(balance.lost_w)
+    scale = max(abs(balance.supplied_w), abs(balance.lost_w))
+    assert abs(balance.energy_rate_w - (balance.supplied_w - balance.lost_w)) <= _POWER_BALANCE_TOLERANCE * scale
 
 
 def _spread(frame: FrameResult) -> float:
@@ -144,3 +162,48 @@ def test_fr4_warning_appears_at_once_and_clears_below_glass_transition(simulatio
         frame = session.advance_frame(_IDLE_HEATER)
     assert frame.max_temperature < 130.0
     assert frame.time > 0.0
+
+
+@pytest.mark.parametrize("kind", [ScenarioKind.COOLING, ScenarioKind.HEATED_ELEMENT, ScenarioKind.HEATING_PLATE])
+def test_power_balance_closes_in_every_frame(simulation_config: SimulationConfig, kind: ScenarioKind) -> None:
+    """W każdej klatce z aktywną nagrzewnicą składowe sumują się do mocy łącznych, a `dE/dt` domyka bilans z resztą 1e-9 (kryterium 6)."""
+    session = SimulationSession(simulation_config)
+    session.apply_changes({SettingKey.SCENARIO: kind.value, SettingKey.GRID_NODES: 60.0, SettingKey.TIME_STEP: 0.5, SettingKey.TEMPO: 5.0})
+    session.set_heater_mode(True)
+    plate = session.settings.plate
+    assert plate is not None
+    heater = HeaterInput(True, plate.width_m * 0.4, plate.height_m * 0.6)
+    for _ in range(20):
+        balance = _require_balance(session.advance_frame(heater))
+        assert balance.heater_w > 0.0
+        assert balance.lost_w != 0.0
+        _assert_balance_closes(balance)
+
+
+def test_live_material_and_thickness_change_keeps_power_balance(simulation_config: SimulationConfig) -> None:
+    """Zmiana stali na aluminium i grubości na 3 mm na żywo domyka bilans w klatce zmiany i nie daje piku `dE/dt` (kryterium 7)."""
+    session = SimulationSession(simulation_config)
+    session.apply_changes({SettingKey.SCENARIO: ScenarioKind.COOLING.value, SettingKey.GRID_NODES: 60.0})
+    previous = _require_balance(session.advance_frame(_IDLE_HEATER))
+    for _ in range(5):
+        previous = _require_balance(session.advance_frame(_IDLE_HEATER))
+    assert not session.apply_changes({SettingKey.MATERIAL: "aluminum", SettingKey.THICKNESS: 0.003})
+    changed = _require_balance(session.advance_frame(_IDLE_HEATER))
+    _assert_balance_closes(changed)
+    assert abs(changed.energy_rate_w - previous.energy_rate_w) < _LIVE_CHANGE_JUMP * abs(previous.energy_rate_w)
+
+
+def test_frame_without_steps_has_no_power_point_and_academic_heat_is_zero(simulation_config: SimulationConfig) -> None:
+    """Klatka bez kroków nie daje punktu bilansu, a klatka akademicka z krokami ma zerowe energie i ciepła (kryterium 8)."""
+    session = SimulationSession(simulation_config)
+    session.apply_changes({SettingKey.SCENARIO: ScenarioKind.COOLING.value, SettingKey.GRID_NODES: 30.0, SettingKey.TIME_STEP: 0.5, SettingKey.TEMPO: 0.1})
+    assert resolve_power_balance(session.current_frame()) is None
+    short = session.advance_frame(_IDLE_HEATER)
+    assert short.steps == 0
+    assert resolve_power_balance(short) is None
+    session.apply_changes({SettingKey.SCENARIO: ScenarioKind.ACADEMIC.value, SettingKey.GRID_NODES: 21.0})
+    academic = session.advance_frame(_IDLE_HEATER)
+    assert academic.steps > 0
+    assert academic.duration_s == pytest.approx(academic.steps * session.settings.time_step)
+    heat = (academic.heat_source_j, academic.heat_heater_j, academic.heat_surface_j, academic.heat_edges_j)
+    assert (academic.energy_j, academic.energy_start_j, *heat) == (0.0, 0.0, 0.0, 0.0, 0.0, 0.0)

@@ -1,7 +1,7 @@
 """Sesja symulacji: jedyne miejsce stanu, które spina ustawienia, buildery, solver i reguły domenowe w przebieg klatki."""
 
 from collections.abc import Mapping
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from typing import Any
 
 import numpy as np
@@ -20,7 +20,7 @@ from heat2d.heat2d_helpers.heat2d_helpers_domain import (
     resolve_error_norms,
     resolve_exact_academic,
     resolve_fixed_color_range,
-    resolve_heat_loss_w,
+    resolve_heat_loss_split_w,
     resolve_heat_transfer_max,
     resolve_heater_mode,
     resolve_over_limit,
@@ -70,6 +70,18 @@ _SOURCE_FIELDS = {
 }
 _HEATER_FIELDS = {SettingKey.HEATER_POWER: "power_w", SettingKey.HEATER_RADIUS: "radius_m"}
 _SOLVER_KEYS = frozenset({SettingKey.MATERIAL, SettingKey.HEAT_TRANSFER, SettingKey.THICKNESS, SettingKey.AMBIENT_TEMPERATURE, SettingKey.TIME_STEP})
+
+
+@dataclass(frozen=True)
+class _FrameHeat:
+    """Składowe bilansu jednej klatki dla `_build_frame`: czas kroków, energia płytki na początku klatki i ciepła kroków w J."""
+
+    duration_s: float
+    energy_start_j: float
+    source_j: float
+    heater_j: float
+    surface_j: float
+    edges_j: float
 
 
 def _replace_field[R](record: R, field_name: str, value: object) -> R:
@@ -196,30 +208,34 @@ class SimulationSession:
         """Przesuwa symulację o tempo jednej klatki i zwraca wynik klatki.
 
         Liczba kroków wynika z licznika reszty. Moc nagrzewnicy jest stała w obrębie klatki i równa zeru poza trybem
-        nagrzewnicy, a moc źródła jest liczona na początku i na końcu każdego kroku. Energia dostarczona i oddana
-        jest sumowana trapezem w czasie, tak jak liczy ją metoda Cranka-Nicolsona.
+        nagrzewnicy, a moc źródła jest liczona na początku i na końcu każdego kroku. Ciepło ze źródła, z nagrzewnicy,
+        przez powierzchnie i przez krawędzie jest sumowane osobno, trapezem w czasie, tak jak liczy je metoda
+        Cranka-Nicolsona. Energia płytki na początku klatki jest liczona współczynnikami po zmianach na żywo
+        zastosowanych przed klatką, tymi samymi co energia na jej końcu.
         """
         settings = self.settings
         steps, self._time_debt = resolve_steps_for_frame(self._time_debt, settings.tempo, settings.time_step)
         heater_power = self._build_heater_power(heater)
         heater_total = float(heater_power.sum())
-        supplied = 0.0
-        lost = 0.0
-        loss_start = self._resolve_loss(self._field)
+        energy_start = self._resolve_energy(self._field)
+        heat_source = heat_heater = heat_surface = heat_edges = 0.0
+        surface_start, edges_start = self._resolve_loss(self._field)
         for _ in range(steps):
             source_start, source_end = self._resolve_source_powers(settings.source, settings.time_step)
             power_start, power_end = self._build_step_powers(heater_power, source_start, source_end)
             self._field = self._solver.advance(self._field, power_start, power_end)
             self._time += settings.time_step
-            loss_end = self._resolve_loss(self._field)
-            supplied += settings.time_step * ((source_start + source_end) / 2 + heater_total)
-            lost += settings.time_step * (loss_start + loss_end) / 2
-            loss_start = loss_end
-        return self._build_frame(steps, supplied, lost)
+            surface_end, edges_end = self._resolve_loss(self._field)
+            heat_source += settings.time_step * (source_start + source_end) / 2
+            heat_heater += settings.time_step * heater_total
+            heat_surface += settings.time_step * (surface_start + surface_end) / 2
+            heat_edges += settings.time_step * (edges_start + edges_end) / 2
+            surface_start, edges_start = surface_end, edges_end
+        return self._build_frame(steps, _FrameHeat(steps * settings.time_step, energy_start, heat_source, heat_heater, heat_surface, heat_edges))
 
     def current_frame(self) -> FrameResult:
         """Zwraca wynik bieżącego stanu bez kroku czasu, do odświeżenia widoku w pauzie i po restarcie."""
-        return self._build_frame(0, 0.0, 0.0)
+        return self._build_frame(0, _FrameHeat(0.0, self._resolve_energy(self._field), 0.0, 0.0, 0.0, 0.0))
 
     def _write_setting(self, key: SettingKey, value: float | str) -> None:
         """Wpisuje jedną wartość do ustawień bieżącego scenariusza albo nagrzewnicy i pilnuje ograniczeń płytki."""
@@ -300,14 +316,20 @@ class SimulationSession:
             return heater_power, heater_power
         return self._source_distribution * source_start + heater_power, self._source_distribution * source_end + heater_power
 
-    def _resolve_loss(self, field: np.ndarray) -> float:
-        """Moc oddawana do otoczenia przez płytkę, zero w scenariuszu akademickim."""
+    def _resolve_loss(self, field: np.ndarray) -> tuple[float, float]:
+        """Moc oddawana do otoczenia przez powierzchnie i przez krawędzie płytki, zera w scenariuszu akademickim."""
+        if self.settings.plate is None:
+            return 0.0, 0.0
+        return resolve_heat_loss_split_w(field, self._grid, self._coefficients)
+
+    def _resolve_energy(self, field: np.ndarray) -> float:
+        """Energia cieplna płytki bieżącymi współczynnikami, zero w scenariuszu akademickim."""
         if self.settings.plate is None:
             return 0.0
-        return resolve_heat_loss_w(field, self._grid, self._coefficients)
+        return resolve_plate_energy_j(field, self._grid, self._coefficients)
 
-    def _build_frame(self, steps: int, supplied: float, lost: float) -> FrameResult:
-        """Składa wynik klatki: maksimum, punkty kontrolne, błąd albo ostrzeżenie, skalę stałą i energie."""
+    def _build_frame(self, steps: int, heat: _FrameHeat) -> FrameResult:
+        """Składa wynik klatki: maksimum, punkty kontrolne, błąd albo ostrzeżenie, skalę stałą, energie i ciepła."""
         field = self._field
         max_temperature = float(np.max(field))
         probe_values = tuple(float(field[probe.index_x, probe.index_y]) for probe in self._probes)
@@ -315,12 +337,13 @@ class SimulationSession:
         material = self.material
         if plate is None or material is None:
             error = resolve_error_norms(field, resolve_exact_academic(self._grid, self._time))
-            return FrameResult(self._generation, self._time, steps, field, max_temperature, probe_values, error, False, ACADEMIC_COLOR_RANGE, 0.0, 0.0, 0.0)
+            return FrameResult(self._generation, self._time, steps, heat.duration_s, field, max_temperature, probe_values, error, False, ACADEMIC_COLOR_RANGE, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0)
         self._fixed_range = resolve_fixed_color_range(self._fixed_range, field, plate.ambient_temperature_c, plate.initial_temperature_c)
         return FrameResult(
             generation=self._generation,
             time=self._time,
             steps=steps,
+            duration_s=heat.duration_s,
             field=field,
             max_temperature=max_temperature,
             probe_values=probe_values,
@@ -328,6 +351,9 @@ class SimulationSession:
             over_limit=resolve_over_limit(max_temperature, material),
             fixed_color_range=self._fixed_range,
             energy_j=resolve_plate_energy_j(field, self._grid, self._coefficients),
-            energy_supplied_j=supplied,
-            energy_lost_j=lost,
+            energy_start_j=heat.energy_start_j,
+            heat_source_j=heat.source_j,
+            heat_heater_j=heat.heater_j,
+            heat_surface_j=heat.surface_j,
+            heat_edges_j=heat.edges_j,
         )

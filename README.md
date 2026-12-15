@@ -1,19 +1,28 @@
 # Równanie ciepła 2D
 
-Stan dokumentu: 2026-12-10
+Stan dokumentu: 2026-12-15
 
-Interaktywna aplikacja okienkowa, która rozwiązuje nieustalone równanie ciepła w płaskiej płytce metodą Cranka-Nicolsona i pokazuje wynik na żywo: mapę ciepła, powierzchnię 3D i wykres w czasie. Każdą opcję da się zmienić w trakcie animacji, a płytkę można grzać myszą jak palnikiem.
+Interaktywna aplikacja okienkowa, która rozwiązuje nieustalone równanie ciepła w płaskiej płytce metodą Cranka-Nicolsona i pokazuje wynik na żywo w czterech panelach: mapie ciepła, powierzchni 3D, wykresie w czasie i bilansie mocy. Każdą opcję da się zmienić w trakcie animacji, a płytkę można grzać myszą jak palnikiem.
 
 ## Wymagania
 
-- Windows (Makefile woła `venv/Scripts/python.exe`),
-- Python 3.13,
+- Linux albo Windows (Makefile woła `venv/bin/python` na Linuksie i `venv/Scripts/python.exe` na Windowsie),
+- Python 3.13 albo nowszy,
 - node i npm (tylko do sprawdzania formatowania markdownu prettierem),
 - GNU Make.
 
 ## Instalacja
 
-```powershell
+Na Linuksie:
+
+```bash
+python3 -m venv venv
+make install
+```
+
+Na Windowsie:
+
+```bash
 python -m venv venv
 make install
 ```
@@ -22,11 +31,11 @@ make install
 
 ## Uruchomienie
 
-```powershell
+```bash
 make run
 ```
 
-To samo robi `venv/Scripts/python.exe -m heat2d`. Aplikacja startuje w scenariuszu "Płytka do grzania", w pauzie, z włączoną nagrzewnicą. Przycisk "Start" puszcza animację, a przytrzymanie lewego przycisku myszy na mapie ciepła grzeje płytkę.
+To samo robi `python -m heat2d` w aktywnym `venv/`. Aplikacja startuje w scenariuszu "Płytka do grzania", w pauzie, z włączoną nagrzewnicą. Przycisk "Start" puszcza animację, a przytrzymanie lewego przycisku myszy na mapie ciepła grzeje płytkę.
 
 ## Konfiguracja
 
@@ -50,7 +59,7 @@ Przycisk "Zapisz widok do PNG" w grupie "Eksport" zapisuje zrzut całego okna do
 
 ## Sprawdzenie
 
-```powershell
+```bash
 make check
 ```
 
@@ -66,11 +75,11 @@ make check
 
 Przełącznik "Limit siatki" ma dwie pozycje: 200 węzłów na dłuższym boku i pełny limit. Pełny limit to największa siatka (co 50 węzłów), przy której okno trzyma co najmniej 30 klatek na sekundę na sprzęcie autora. Wyznacza go skrypt:
 
-```powershell
+```bash
 make measure-fps N="700 750 800 850"
 ```
 
-Dla każdego N skrypt otwiera prawdziwe, zmaksymalizowane okno z płytką do grzania, ustawia jeden krok czasu na klatkę i przez 10 s (po 2 s rozgrzewki) liczy klatki. Wynik trzeba wpisać ręcznie do `GRID_NODES_FULL_LIMIT` w `heat2d/heat2d_config.py` razem z datą i wynikiem pomiaru w docstringu. Bieżąca wartość 750 pochodzi z pomiaru z 2026-12-10 na monitorze 120 Hz, więc na innym komputerze może być inna.
+Dla każdego N skrypt otwiera prawdziwe, zmaksymalizowane okno z płytką do grzania, czterema panelami i wszystkimi siedmioma krzywymi bilansu mocy, ustawia jeden krok czasu na klatkę i przez 10 s (po 2 s rozgrzewki) liczy klatki. Wynik trzeba wpisać ręcznie do `GRID_NODES_FULL_LIMIT` w `heat2d/heat2d_config.py` razem z datą i wynikiem pomiaru w docstringu. Bieżąca wartość 750 pochodzi z pomiaru z 2026-12-10 na Windowsie z monitorem 120 Hz i została potwierdzona 2026-12-15 na Linuksie z Waylandem i monitorem 144 Hz. Na innym komputerze może być inna.
 
 ## Dokumentacja
 

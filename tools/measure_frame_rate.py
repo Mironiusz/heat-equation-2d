@@ -1,7 +1,8 @@
 """Pomiar liczby klatek na sekundę okna symulacji dla zadanych rozmiarów siatki.
 
-Uruchomienie: `venv/Scripts/python.exe tools/measure_frame_rate.py 500 550 600` albo `make measure-fps N="500 550 600"`.
-Wynik służy do ustalenia pełnego limitu siatki `GRID_NODES_FULL_LIMIT` w `heat2d/heat2d_config.py`.
+Uruchomienie: `make measure-fps N="500 550 600"`.
+Okno ma widoczne cztery panele i wszystkie siedem krzywych bilansu mocy. Wynik służy do ustalenia pełnego limitu siatki
+`GRID_NODES_FULL_LIMIT` w `heat2d/heat2d_config.py`.
 """
 
 import sys
@@ -12,7 +13,7 @@ from PySide6.QtWidgets import QApplication
 from heat2d.heat2d_config import DEFAULT_CONFIG_PATH
 from heat2d.heat2d_gui.heat2d_gui_window import MainWindow
 from heat2d.heat2d_helpers.heat2d_helpers_config_file import fetch_simulation_config
-from heat2d.heat2d_records import ScenarioKind, SettingKey
+from heat2d.heat2d_records import BalanceCurve, ScenarioKind, SettingKey
 
 _MEASURED_SCENARIO = ScenarioKind.HEATING_PLATE
 _USAGE = "Użycie: python tools/measure_frame_rate.py N [N ...], gdzie N to liczba węzłów na dłuższym boku siatki."
@@ -21,15 +22,18 @@ _USAGE = "Użycie: python tools/measure_frame_rate.py N [N ...], gdzie N to licz
 def measure_frame_rate(grid_nodes: int, warmup_s: float = 2.0, measure_s: float = 10.0) -> float:
     """Mierzy średnie FPS prawdziwego okna symulacji płytki do grzania przy siatce `grid_nodes` węzłów na bok.
 
-    Okno jest zmaksymalizowane, trzy panele widoczne, skala stała, nagrzewnica nieaktywna, a tempo równe krokowi
-    czasu, więc każda klatka liczy dokładnie jeden krok (z pominięciem limitu suwaków). Po rozgrzewce, która
-    obejmuje też budowę solvera dla nowej siatki, zlicza klatki z sygnału `frame_rendered` przez `measure_s` sekund.
+    Okno jest zmaksymalizowane, cztery panele widoczne, wszystkie krzywe bilansu włączone, skala stała, nagrzewnica
+    nieaktywna, a tempo równe krokowi czasu, więc każda klatka liczy dokładnie jeden krok (z pominięciem limitu suwaków).
+    Po rozgrzewce, która obejmuje też budowę solvera dla nowej siatki, zlicza klatki z sygnału `frame_rendered`
+    przez `measure_s` sekund.
     Wymaga działającej instancji `QApplication`.
     """
     config = fetch_simulation_config(DEFAULT_CONFIG_PATH)
     window = MainWindow(config)
     time_step = config.scenarios[_MEASURED_SCENARIO].time_step
     window.controls.set_grid_limit_full(True)
+    for curve in BalanceCurve:
+        window.controls.set_balance_curve_checked(curve, True)
     window.queue_changes({SettingKey.SCENARIO: str(_MEASURED_SCENARIO), SettingKey.GRID_NODES: float(grid_nodes), SettingKey.TEMPO: time_step})
     window.controls.set_playing(True)
     window.showMaximized()
