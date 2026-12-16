@@ -6,7 +6,7 @@ import { layer, paintLayer } from '../lib/canvas.js';
 import { token } from '../lib/theme.js';
 import { clockCaption, MAP_AND_PLOT, paintClock } from './wspolne.js';
 
-const TITLE = 'Dwa razy dalej znaczy cztery razy dłużej';
+const TITLE = 'Czas nagrzania rośnie z kwadratem odległości';
 
 /** Środki kolumn tabeli: odległość od grzanej krawędzi i chwila, w której jest tam najcieplej. */
 const COLUMNS = [840, 1270];

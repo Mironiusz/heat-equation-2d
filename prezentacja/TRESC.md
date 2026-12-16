@@ -210,7 +210,7 @@ Zdjęcie: jasność piksela. Płytka: temperatura
 - Klik 1: zdjęcie zmienia kolory na skalę temperatury, pętla rusza i obraz lekko się rozmywa
 - Klik 2: rozmywa się dalej, szczegóły są już niewidoczne, duże kształty jeszcze tak
 
-### Slajd 7: Dwa razy dalej znaczy cztery razy dłużej (0:50)
+### Slajd 7: Czas nagrzania rośnie z kwadratem odległości (0:50)
 
 `id: odleglosc`
 
@@ -524,9 +524,7 @@ Nagranie całego okna aplikacji.
 
 ---
 
-Każdy punkt dąży do średniej swoich sąsiadów
-
-Kto chce pogrzać płytkę?
+Każdy punkt dąży do średniej swoich sąsiadów i można to wyliczyć.
 
 #### Opis dla HTML
 
