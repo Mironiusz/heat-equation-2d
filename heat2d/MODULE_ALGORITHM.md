@@ -1,24 +1,18 @@
-# HEAT2D_ALGORITHM
+# Model fizyczny i metoda numeryczna
 
-Stan dokumentu: 2026-12-15
+Skąd biorą się równania, które liczy aplikacja, i jak są rozwiązywane. Opcje i wykresy opisuje [JAK_DZIALA_SYMULACJA.md](../JAK_DZIALA_SYMULACJA.md).
 
-## Cel algorytmu
+Symbole używane we wzorach:
 
-Algorytm liczy w czasie rzeczywistym rozkład temperatury w płaskiej prostokątnej płytce, której temperatura zmienia się przez przewodzenie w płaszczyźnie, oddawanie ciepła do otoczenia przez obie powierzchnie i krawędzie oraz moc lokalnego źródła i nagrzewnicy prowadzonej myszą. Wynikiem każdej klatki animacji jest pole temperatury na węzłach siatki po przesunięciu czasu o zadane tempo, razem z wartościami w punktach kontrolnych, energią płytki i składowymi jej bilansu, błędem względem rozwiązania dokładnego (w scenariuszu akademickim) i ostrzeżeniem o temperaturze granicznej materiału.
-
-## Pojęcia domenowe
-
-- Scenariusz - zestaw ustawień startowych: akademicki (bezwymiarowy kwadrat), stygnięcie płytki, element z grzaniem i płytka do grzania. Trzy ostatnie to scenariusze SI.
-- Płytka - prostokąt o wymiarach $L_x \times L_y$ i grubości $d$ z jednego materiału.
-- Materiał - gęstość $\rho$, ciepło właściwe $c$, przewodność w płaszczyźnie $k$, przewodność w poprzek płytki $k_\perp$ i temperatura graniczna (topnienie metalu albo zeszklenie FR4).
-- Otoczenie - powietrze o temperaturze $T_{ot}$, które odbiera ciepło ze współczynnikiem przejmowania $h$.
-- Źródło elementu - kwadrat o boku $a$ i mocy $P$, stałej albo w cyklu włącz/wyłącz.
-- Nagrzewnica - koło o promieniu $R$ i mocy $P_n$ wokół kursora myszy, aktywne przy wciśniętym przycisku.
-- Siatka - $N$ węzłów na dłuższym boku płytki, węzły leżą także na krawędziach.
-- Krok czasu $\Delta t$ - przyrost czasu jednego kroku metody Cranka-Nicolsona.
-- Tempo - czas fizyczny, o który przesuwa się symulacja w jednej klatce animacji.
-- Start (restart) - powrót do warunku początkowego: nowa siatka, czas 0, nowa skala stała, wykres od nowa.
-- Punkt kontrolny - węzeł najbliższy środkowi płytki, środkowi prawej krawędzi, prawemu górnemu rogowi, a w elemencie z grzaniem także środkowi źródła.
+- $u$ - temperatura płytki, $T_{ot}$ - temperatura otoczenia,
+- $L_x$, $L_y$, $d$ - szerokość, wysokość i grubość płytki,
+- $\rho$, $c$ - gęstość i ciepło właściwe materiału,
+- $k$, $k_\perp$ - przewodność w płaszczyźnie płytki i w poprzek,
+- $h$ - współczynnik przejmowania ciepła,
+- $P$, $a$ - moc i bok kwadratowego źródła elementu,
+- $P_n$, $R$ - moc i promień nagrzewnicy,
+- $N$ - liczba węzłów siatki na dłuższym boku płytki,
+- $\Delta x$, $\Delta y$, $\Delta t$ - odległości między węzłami i krok czasu.
 
 ## Wyprowadzenie modelu
 
@@ -62,7 +56,7 @@ $$
 \mathrm{Bi} = \frac{h \, d}{k_\perp}
 $$
 
-jest mała. Moduł przyjmuje granicę $\mathrm{Bi} \le 0.1$, więc górna granica współczynnika przejmowania to $h_{max} = \min(100, \; 0.1 \, k_\perp / d)$ W/(m^2 K). Dla metali granica 100 zawsze wygrywa, a dla FR4 ($k_\perp = 0.29$ W/(m K)) wynosi 14.5 przy 2 mm i 5.8 przy 5 mm.
+jest mała. Aplikacja przyjmuje granicę $\mathrm{Bi} \le 0.1$, więc górna granica współczynnika przejmowania to $h_{max} = \min(100, \; 0.1 \, k_\perp / d)$ W/(m^2 K). Dla metali granica 100 zawsze wygrywa, a dla FR4 ($k_\perp = 0.29$ W/(m K)) wynosi 14.5 przy 2 mm i 5.8 przy 5 mm.
 
 ### Energia płytki
 
@@ -136,58 +130,4 @@ $$
 D_{ij} = C + \tfrac{\Delta t}{2} \, 2 h + \tfrac{\Delta t}{2} \, k d \, (\lambda_{x,i} + \lambda_{y,j}) .
 $$
 
-Krok czasu to złożenie prawej strony $R$ i rozwiązanie $u^{n+1} = V_x \left[ (V_x^T R \, V_y) / D \right] V_y^T$ z dzieleniem element po elemencie, czyli cztery mnożenia macierzy gęstych. Przygotowanie kosztuje dwa problemy własne $N \times N$ i powtarza się po zmianie siatki, materiału, $h$, grubości, temperatury otoczenia albo kroku czasu. Moc źródła i nagrzewnicy jest tylko w $R$, więc ruch myszy nie wymaga przygotowania od nowa. Metoda wymaga jednorodnego materiału, prostokąta i tego samego $h$ na wszystkich krawędziach, co model spełnia.
-
-## Ogólna mapa procesu
-
-1. Wczytaj `config/simulation.toml` i sprawdź każde pole: typ, jednostkę, zakres suwaka, granicę Biota dla $h$ i położenie źródła na płytce. Błąd przerywa start z nazwą pola i wartością, więc symulacja nigdy nie startuje z niepełnych danych.
-2. Uruchom scenariusz płytka do grzania z ustawieniami z pliku: zbuduj siatkę, współczynniki równania, solver w bazie własnej, rozkład mocy źródła i punkty kontrolne, ustaw pole początkowe, czas 0, pustą skalę stałą i nowy numer startu. Tryb nagrzewnicy jest włączony, animacja stoi w pauzie.
-3. Na początku każdej klatki zastosuj zmiany ustawień zebrane od poprzedniej klatki. Zmiana geometrii, siatki, scenariusza albo źródła restartuje symulację, zmiana materiału, $h$, grubości, temperatury otoczenia albo kroku czasu przebudowuje solver na bieżącym polu, a zmiana temperatury początkowej czeka na następny start.
-4. Jeśli animacja leci, przesuń czas o tempo: wykonaj tyle pełnych kroków Cranka-Nicolsona, ile mieści się w tempie plus reszcie z poprzedniej klatki, z mocą źródła z profilu i mocą nagrzewnicy z pozycji myszy. W pauzie pole i czas stoją.
-5. Złóż wynik klatki: maksimum, punkty kontrolne, błąd albo ostrzeżenie o temperaturze granicznej, rozszerzoną skalę stałą, energię płytki na początku i na końcu klatki oraz ciepło kroków rozbite na źródło, nagrzewnicę, powierzchnie i krawędzie. Okno rysuje z niego widoczne panele i pasek stanu, a panel bilansu zamienia ciepła klatki na moce średnie.
-
-## Szczegółowa kolejność klatki
-
-### 1. Zmiany ustawień
-
-Zmiany z panelu sterowania trafiają do kolejki i są stosowane razem, w kolejności napływu, na początku następnej klatki. Zmiana scenariusza przełącza scenariusz, do którego trafiają kolejne zmiany z tej samej kolejki. Każde ustawienie płytki albo źródła jest po wpisaniu poprawiane: $h$ obcinane do $h_{max}$, a źródło dociągane do płytki. Jeśli choć jedna zmiana ma skutek restartu, następuje jeden restart. W przeciwnym razie zmiana parametru równania przebudowuje solver bez ruszania pola i czasu. Przycisk reset restartuje bieżący scenariusz, a stan odtwarzania się nie zmienia.
-
-### 2. Liczba kroków
-
-Liczba kroków w klatce to $\lfloor (\text{reszta} + \text{tempo}) / \Delta t + 10^{-9} \rfloor$, a niewykorzystany ułamek przechodzi jako reszta do następnej klatki. Przy tempie mniejszym od $\Delta t$ część klatek ma 0 kroków. Liczba kroków nie ma górnego limitu: przy dużym tempie i małym $\Delta t$ spada FPS, a czas fizyczny dalej płynie z tempem.
-
-### 3. Moc nagrzewnicy
-
-Nagrzewnica grzeje tylko wtedy, gdy tryb nagrzewnicy jest włączony, lewy przycisk jest wciśnięty, kursor leży w prostokącie płytki na mapie ciepła i animacja leci. Rozkład mocy jest liczony raz na klatkę dla bieżącej pozycji kursora i stały we wszystkich krokach tej klatki. Gdy koło jest mniejsze od oczka i nie obejmuje żadnego punktu siatki, moc trafia do najbliższego węzła: pełne $P_n$ dla węzła wnętrza, część proporcjonalna do pola komórki dla węzła na krawędzi.
-
-### 4. Kroki czasu
-
-Przed pierwszym krokiem liczona jest energia płytki na początku klatki, współczynnikami po zmianach zastosowanych w punkcie 1, czyli tymi samymi, którymi będzie liczona energia na końcu klatki. W każdym kroku moc źródła jest liczona na jego początku i końcu z profilu: stała albo pełna moc w pierwszych `cycle_on` sekundach każdego okresu `cycle_on + cycle_off` i zero w pozostałej części. Solver składa prawą stronę i rozwiązuje układ w bazie własnej. Równolegle sumowane są osobno, trapezem w czasie, cztery składowe ciepła: ze źródła, z nagrzewnicy na płytce (stała moc razy $\Delta t$), oddane przez powierzchnie i oddane przez krawędzie.
-
-### 5. Wynik klatki
-
-W scenariuszu akademickim liczone jest rozwiązanie dokładne i błąd maksymalny oraz RMS po węzłach wnętrza, a skala kolorów jest stała $[0, 1]$. W scenariuszach SI liczone są: ostrzeżenie (najwyższa temperatura powyżej temperatury granicznej materiału), skala stała i energia płytki $C \sum w_i u_i$ na końcu klatki. Wynik niesie też czas kroków klatki $n_k \Delta t$, energię na początku klatki i cztery składowe ciepła z punktu 4. Klatka bez kroków ma zerowe ciepła i energię na początku równą energii na końcu.
-
-### 6. Rysowanie
-
-Mapa ciepła dostaje pełne pole, powierzchnia 3D pole przerzedzone do najwyżej 200 węzłów na bok, obie z tą samą skalą (stałą albo automatyczną). Wykres w czasie dopisuje punkt, a po zmianie numeru startu zaczyna od nowa. Panel bilansu mocy w klatce z $n_k > 0$ krokami dzieli każde ciepło przez czas kroków $n_k \Delta t$ i dopisuje siedem mocy: dostarczoną (źródło plus nagrzewnica), ze źródła, z nagrzewnicy, oddaną (powierzchnie plus krawędzie), przez powierzchnie, przez krawędzie oraz $\mathrm{d}E/\mathrm{d}t = (E_{koniec} - E_{początek}) / (n_k \Delta t)$. Klatka bez kroków nie dopisuje punktu, a po zmianie numeru startu historia bilansu zaczyna się od nowa. Historia obejmuje wszystkie krzywe, a dane wykresu dostają tylko krzywe zaznaczone w panelu sterowania. W scenariuszu akademickim panel pokazuje napis zamiast wykresu. Panele wyłączone przez użytkownika nie są rysowane. Wszystkie widoczne panele i pasek stanu malują się razem, w jednej rundzie malowania okna na klatkę.
-
-## Reguły domenowe
-
-- Skutki zmian: scenariusz, siatka, wymiary płytki, bok i środek źródła restartują symulację. Materiał, $h$, grubość, temperatura otoczenia, krok czasu, tempo, profil i moc źródła, czasy cyklu, moc i promień nagrzewnicy działają od razu na bieżącym polu. Temperatura początkowa działa od następnego startu.
-- Każdy scenariusz pamięta swoje ostatnie ustawienia, więc powrót do scenariusza zastaje je bez zmian. Nagrzewnica ma jedne ustawienia dla wszystkich scenariuszy.
-- Po zmianie materiału albo grubości wartość $h$ powyżej nowej granicy $h_{max}$ jest obcinana do granicy bez restartu.
-- Źródło po zmianie wymiarów płytki albo swojego boku jest dociągane: bok do $\min(10 \text{ cm}, L_x, L_y)$, środek do przedziału $[a/2, L - a/2]$ w każdym kierunku.
-- Tryb nagrzewnicy: akademicki zawsze go wyłącza, wejście do płytki do grzania go włącza, wyjście z niej do innego scenariusza wyłącza, pozostałe przejścia zachowują poprzedni stan. W płytce do grzania tryb da się wyłączyć ręcznie.
-- Ostrzeżenie pojawia się, gdy najwyższa temperatura w węzłach przekracza temperaturę graniczną materiału, i znika, gdy spadnie poniżej. Symulacja liczy dalej tym samym liniowym modelem.
-- Skala stała przy starcie obejmuje temperaturę otoczenia, temperaturę początkową i bieżące pole. Potem tylko się rozszerza: w górę przy wyższej temperaturze, w dół przy płytce albo otoczeniu chłodniejszym od dotychczasowego minimum. Rozpiętość wynosi co najmniej 10 K, poszerzana w górę od dolnej granicy, więc płytka do grzania startuje ze skalą $[20, 30]$ C.
-- Skala automatyczna to minimum i maksimum bieżącej klatki, a przy rozpiętości poniżej 0.01 jest symetrycznie poszerzana do 0.01.
-- Błąd w akademickim jest liczony tylko po węzłach wnętrza, bo brzeg ma zadaną wartość 0 i jego doliczenie rozcieńczałoby RMS zależnie od siatki.
-
-## Diagnostyka i summary
-
-Pasek stanu pokazuje czas symulacji (w sekundach albo bezwymiarowy), liczbę kroków w ostatniej klatce, FPS policzone z klatek ostatniej sekundy, najwyższą temperaturę i ostrzeżenie o temperaturze granicznej. "kroki/klatkę: 0" przy tempie mniejszym od $\Delta t$ jest normalne, bo krok wykona się w jednej z kolejnych klatek.
-
-Wynik klatki niesie energię płytki na początku i na końcu klatki oraz ciepło kroków rozbite na cztery składowe. Okno pokazuje je jako moce na wykresie bilansu mocy, a testy sprawdzają nimi bilans energii. Obie energie są liczone tymi samymi współczynnikami, więc zmiana materiału albo grubości na żywo, która zmienia energię płytki bez przepływu ciepła, nie daje skoku $\mathrm{d}E/\mathrm{d}t$. W scenariuszu akademickim energie i ciepła są zerowe, a błąd jest ustawiony tylko tam.
-
-Testy sprawdzają: rząd zbieżności z par siatek $N = 17, 33, 65, 129$ przy $\Delta t = \Delta x / 4$ w przedziale $[1.9, 2.1]$, bilans energii z resztą względną najwyżej $10^{-9}$ we wszystkich scenariuszach SI, bilans mocy w każdej klatce (składowe sumują się do mocy dostarczonej i oddanej z resztą $10^{-12}$, a $|\mathrm{d}E/\mathrm{d}t - (P_d - P_o)| \le 10^{-9} \max(|P_d|, |P_o|)$, także w klatce zmiany materiału i grubości na żywo, w której $\mathrm{d}E/\mathrm{d}t$ różni się od poprzedniej klatki o mniej niż 5%), równowagę elementu przy stałej mocy z $|P_{oddana} - P| / P \le 10^{-6}$ oraz zgodność kroku z faktoryzacją macierzy rzadkiej do $10^{-10}$.
+Krok czasu to złożenie prawej strony $B$ i rozwiązanie $u^{n+1} = V_x \left[ (V_x^T B \, V_y) / D \right] V_y^T$ z dzieleniem element po elemencie, czyli cztery mnożenia macierzy gęstych. Przygotowanie kosztuje dwa problemy własne $N \times N$ i powtarza się po zmianie siatki, materiału, $h$, grubości, temperatury otoczenia albo kroku czasu. Moc źródła i nagrzewnicy jest tylko w $B$, więc ruch myszy nie wymaga przygotowania od nowa. Metoda wymaga jednorodnego materiału, prostokąta i tego samego $h$ na wszystkich krawędziach, co model spełnia.
