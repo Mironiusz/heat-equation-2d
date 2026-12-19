@@ -1,4 +1,4 @@
-"""Filmy do części o zjawisku: pole prosto z solvera albo same panele aplikacji karmione klatkami sesji."""
+"""Filmy do części prezentacji o zjawisku. Część z nich ma obok plik JSON z liczbami dla slajdu."""
 
 from dataclasses import replace
 from pathlib import Path
@@ -27,17 +27,15 @@ from sesja import (
 
 _FRAME_TIME = 1 / FRAMES_PER_SECOND
 
+# filmy `odleglosc` i `bilans` mają mapę ciepła po lewej, a wykres po prawej
 _MAP_AND_PLOT_SIZE = (1480, 480)
 _MAP_PLACE = QRect(0, 0, 640, 480)
 _PLOT_PLACE = QRect(660, 0, 820, 480)
-"""Układ filmów `odleglosc` i `bilans`: mapa ciepła po lewej, wykres po prawej."""
 
 
 def render_title(output: Path) -> None:
-    """Film `tytul`: palnik pisze laplasjan u na blasze ze stali nierdzewnej, a napis się rozpływa i gaśnie.
-
-    Rozpływanie jest przyspieszane coraz mocniej, a ostatnie klatki ciemnieją do czerni, więc film zapętla się bez szwu.
-    """
+    """Palnik pisze laplasjan u na stali nierdzewnej, a napis się rozpływa coraz szybciej. Ostatnie klatki ciemnieją
+    do czerni, więc film zapętla się bez szwu."""
     melt_frames, fade_frames = 210, 45
     session = start_session(
         {
@@ -64,12 +62,8 @@ def render_title(output: Path) -> None:
 
 
 def render_spots(output: Path) -> None:
-    """Film `pytanie`: mapa ciepła i powierzchnia 3D blachy z trzema gorącymi plamami, które po zgaszeniu palnika się rozpływają.
-
-    Plamy są grzane po kolei przed nagraniem, każda innym promieniem, mocą i czasem, tak żeby na starcie były podobnie gorące.
-    Pierwsza klatka to chwila zgaszenia palnika. Po 2 s szeroka plama ma stracić mniej niż 10% nadwyżki nad otoczeniem,
-    a wąska ponad połowę, bo o tym mówi slajd. Inny wynik kończy się błędem `ValueError`.
-    """
+    """Trzy gorące plamy rozpływają się po zgaszeniu palnika. Każda jest grzana innym promieniem, mocą i czasem,
+    tak żeby na początku filmu były podobnie gorące."""
     spots = (
         (0.030, 200.0, (0.060, 0.075), 3.0),
         (0.012, 120.0, (0.145, 0.070), 0.75),
@@ -106,6 +100,7 @@ def render_spots(output: Path) -> None:
             heat_map.apply_scene_changes()
             excess.append([_temperature(session, frame.field, center) - color_range.low for _, _, center, _ in spots])
             writer.add(compose_panels(places, 1440, 640))
+    # slajd mówi, że wąskie plamy znikają dużo szybciej niż szerokie
     wide, _, narrow = (
         1 - after / before for before, after in zip(excess[0], excess[checked_s * FRAMES_PER_SECOND], strict=True)
     )
@@ -114,12 +109,8 @@ def render_spots(output: Path) -> None:
 
 
 def render_distance(output: Path) -> None:
-    """Film `odleglosc`: stalowa płytka grzana 3 s przy lewej krawędzi, a obok temperatura na jej środku i na prawej krawędzi.
-
-    W czasie grzania klatka filmu to 0,1 s symulacji, a potem 0,5 s. Wykres dostaje tylko dwa punkty, o których mówi slajd,
-    podpisane odległością od grzanej krawędzi, bez trzeciego, w rogu płytki. Dane do filmu to czas symulacji w każdej klatce
-    i sekundy filmu, w których w kolejnych punktach jest najcieplej.
-    """
+    """Stalowa płytka grzana 3 s przy lewej krawędzi i temperatura 5 i 10 cm dalej. W czasie grzania klatka filmu
+    to 0,1 s symulacji, a potem 0,5 s."""
     heating = [HeaterInput(True, 0.0, 0.05)] * 30
     waiting = [IDLE_HEATER] * 334
     session = start_session(
@@ -141,6 +132,7 @@ def render_distance(output: Path) -> None:
     with FilmWriter(output / "odleglosc.webm", "1500k") as writer:
         for k, frame in enumerate(iterate_frames(session, heating + waiting)):
             heat_map.update_field(frame.field, color_range, session.grid)
+            # bez trzeciego punktu, w rogu płytki, bo slajd o nim nie mówi
             plot.append(replace(frame, probe_values=frame.probe_values[:2]))
             writer.add(_compose_map_and_plot(heat_map, plot))
             times.append(round(frame.time, 1))
@@ -158,10 +150,8 @@ def render_distance(output: Path) -> None:
 
 
 def render_materials(output: Path) -> None:
-    """Film `materialy`: miedź, stal nierdzewna i laminat pod takim samym palnikiem, który 8 s jeździ po kółku, w czasie rzeczywistym.
-
-    Dane do filmu to najwyższa temperatura każdej płytki w każdej klatce. Dyfuzyjności ze slajdu są tu tylko sprawdzane.
-    """
+    """Miedź, stal nierdzewna i laminat pod takim samym palnikiem, który jeździ po kółku w czasie rzeczywistym."""
+    # materiał, temperatura i dyfuzyjność ze slajdu, liczba miejsc po przecinku
     plates = (("copper", 41, 117, 0), ("stainless_304", 58, 4.0, 1), ("fr4", 110, 0.44, 2))
     sessions = [
         start_session(
@@ -195,10 +185,8 @@ def render_materials(output: Path) -> None:
 
 
 def render_balance(output: Path) -> None:
-    """Film `bilans`: procesor, czyli aluminiowa płytka, która na środku stale dostaje 30 W, od zimnego startu do 900 s symulacji.
-
-    Klatka filmu to 2 s symulacji, a dane do filmu to jej czas. Od tego stanu zaczyna się film `wentylator`.
-    """
+    """Procesor, czyli aluminiowa płytka, która na środku stale dostaje 30 W, od zimnego startu do 900 s symulacji.
+    Od tego stanu zaczyna się film `wentylator`."""
     session = start_session(
         {
             SettingKey.SCENARIO: str(ScenarioKind.HEATED_ELEMENT),
@@ -226,7 +214,6 @@ def render_balance(output: Path) -> None:
 
 
 def _create_map() -> HeatMapPanel:
-    """Ukryta mapa ciepła w centymetrach na lewą część filmu z wykresem."""
     heat_map = create_panel(HeatMapPanel, _MAP_PLACE.size())
     heat_map.set_length_unit(CENTIMETERS)
     return heat_map
@@ -235,24 +222,19 @@ def _create_map() -> HeatMapPanel:
 def _fix_axes(
     plot: TimePlotPanel | PowerBalancePanel, seconds: tuple[float, float], values: tuple[float, float]
 ) -> None:
-    """Ustawia wykresowi osie na cały film i przenosi legendę w prawy dolny róg, bo w lewym górnym zasłaniałaby krzywe.
-
-    Wykres aplikacji sam dopasowuje osie do danych, więc na pustej pierwszej klatce pokazywałby przypadkowy zakres,
-    a potem skala jechałaby razem z krzywą.
-    """
+    """Wykres aplikacji sam dopasowuje osie do danych, więc skala jechałaby na filmie razem z krzywą.
+    Legenda idzie w prawy dolny róg, bo w lewym górnym zasłaniałaby krzywe."""
     plot._plot_item.setRange(xRange=seconds, yRange=values, padding=0.0)
     plot._plot_item.legend.anchor(itemPos=(1, 1), parentPos=(1, 1), offset=(-8, -8))
 
 
 def _compose_map_and_plot(heat_map: HeatMapPanel, plot: TimePlotPanel | PowerBalancePanel) -> QImage:
-    """Składa mapę i wykres w jedną klatkę filmu."""
     heat_map.apply_scene_changes()
     plot.apply_scene_changes()
     return compose_panels([PanelPlace(heat_map, _MAP_PLACE), PanelPlace(plot, _PLOT_PLACE)], *_MAP_AND_PLOT_SIZE)
 
 
 def _diffusivity_mm2_s(session: SimulationSession) -> float:
-    """Dyfuzyjność materiału płytki w mm^2/s, policzona z przewodności, gęstości i ciepła właściwego."""
     material = session.material
     if material is None:
         raise ValueError("Scenariusz akademicki nie ma materiału, więc nie ma też dyfuzyjności")
@@ -260,6 +242,6 @@ def _diffusivity_mm2_s(session: SimulationSession) -> float:
 
 
 def _temperature(session: SimulationSession, field: np.ndarray, point: tuple[float, float]) -> float:
-    """Temperatura pola w węźle siatki najbliższym punktowi płytki podanemu w metrach."""
+    """Temperatura w węźle najbliższym punktowi płytki."""
     grid = session.grid
     return float(field[np.abs(grid.x_m - point[0]).argmin(), np.abs(grid.y_m - point[1]).argmin()])

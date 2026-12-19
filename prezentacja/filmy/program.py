@@ -1,4 +1,4 @@
-"""Filmy do części o aplikacji: nagrania całego okna, powiększony panel z tego samego przebiegu i pisanie palnikiem."""
+"""Filmy do części prezentacji o aplikacji. Część z nich ma obok plik JSON z liczbami dla slajdu."""
 
 import math
 from pathlib import Path
@@ -27,11 +27,7 @@ _FRAME_TIME = 1 / FRAMES_PER_SECOND
 
 
 def render_application(output: Path) -> None:
-    """Film `aplikacja`: całe okno, w którym mysz grzeje płytkę po ósemce, a w połowie ktoś zmienia materiał z aluminium na stal nierdzewną.
-
-    Pierwsza klatka to okno na starcie symulacji, a mysz grzeje już od drugiej. Gdyby zimna płytka czekała na palnik,
-    wykres rozciągnąłby na całą wysokość błędy zaokrągleń i wyglądałoby to na rosnącą temperaturę.
-    """
+    """Mysz grzeje płytkę po ósemce, a w połowie filmu aluminium zmienia się w stal nierdzewną."""
     frames, change_at, release_at = (round(seconds * FRAMES_PER_SECOND) for seconds in (20.0, 10.0, 18.0))
     recorder = ApplicationRecorder(
         {SettingKey.HEATER_POWER: 120.0, SettingKey.TEMPO: 0.08, SettingKey.THICKNESS: 0.001}
@@ -41,6 +37,8 @@ def render_application(output: Path) -> None:
             angle = 2 * math.pi * k / (6.0 * FRAMES_PER_SECOND)
             spot = (0.10 + 0.060 * math.sin(2 * angle), 0.10 + 0.060 * math.sin(angle))
             recorder.move_mouse(*spot)
+            # Palnik rusza od drugiej klatki. Na zimnej płytce wykres rozciągnąłby błędy zaokrągleń na całą wysokość
+            # i wyglądałoby to na rosnącą temperaturę.
             if k == 1:
                 recorder.press_mouse(*spot)
             if k == release_at:
@@ -54,15 +52,8 @@ def render_application(output: Path) -> None:
 
 
 def render_fan(output: Path) -> None:
-    """Filmy `wentylator` i `wentylator-bilans`: procesor rozgrzany do 176 stopni, któremu ktoś włącza wentylator.
-
-    Pierwszy film to całe okno, a drugi powiększony bilans mocy z osobnej sesji, która dostaje te same ustawienia
-    i liczy te same klatki. Dojście do 900 s jest liczone bez nagrywania. Potem suwak chłodzenia jedzie z 10 na 60
-    w czasie tak krótkim, że płytka nie zdąży ostygnąć, a po nim każda klatka to sekunda symulacji.
-
-    Dane do filmu to czas od włączenia wentylatora, h i najwyższa temperatura w każdej klatce oraz sekundy filmu,
-    w których od włączenia mija 0, 60 i 300 s symulacji.
-    """
+    """Procesor rozgrzany do 176 stopni, któremu ktoś włącza wentylator. Drugi film to powiększony bilans mocy
+    z osobnej sesji, która dostaje te same ustawienia i liczy te same klatki."""
     warm_up_s, heat_transfer = 900.0, 60.0
     settings: dict[SettingKey, float | str] = {
         SettingKey.SCENARIO: str(ScenarioKind.HEATED_ELEMENT),
@@ -72,10 +63,12 @@ def render_fan(output: Path) -> None:
         SettingKey.TIME_STEP: 0.5,
         SettingKey.TEMPO: 2.0,
     }
+    # suwak h jedzie w czasie tak krótkim, że płytka nie zdąży ostygnąć
     switching: list[dict[SettingKey, float | str]] = [
         {SettingKey.HEAT_TRANSFER: float(value), SettingKey.TIME_STEP: 0.001, SettingKey.TEMPO: 0.001}
         for value in np.linspace(10.0, heat_transfer, FRAMES_PER_SECOND)
     ]
+    # potem jedna klatka to sekunda symulacji
     cooling: list[dict[SettingKey, float | str]] = [{SettingKey.TIME_STEP: 0.5, SettingKey.TEMPO: 1.0}] * 300
 
     recorder = ApplicationRecorder(settings)
@@ -120,11 +113,7 @@ def render_fan(output: Path) -> None:
 
 
 def render_writing(output: Path) -> None:
-    """Film `pisanie`: ten sam palnik pisze HEAT na stali nierdzewnej i na miedzi, a potem obie płytki stygną, w czasie rzeczywistym.
-
-    Gdy palnik kończy pisać, litera H na miedzi ma wystawać ponad średnią płytki najwyżej o jedną trzecią tego, co na stali,
-    bo o tym mówi slajd. Inny wynik kończy się błędem `ValueError`.
-    """
+    """Ten sam palnik pisze HEAT na stali nierdzewnej i na miedzi, a potem obie płytki stygną w czasie rzeczywistym."""
     plate_width, plate_height, margin, letter_height = 0.30, 0.15, 0.03, 0.085
     word = "HEAT"
     letter_width = (plate_width - 2 * margin) / (len(word) + LETTER_GAP * (len(word) - 1))
@@ -155,6 +144,7 @@ def render_writing(output: Path) -> None:
         ):
             writer.add(heat_row([frame.field for frame in frames], ColorRange(20.0, 45.0), (720, 360), gap=40))
             excess.append([float(frame.field[first_letter].max() - frame.field.mean()) for frame in frames])
+    # slajd mówi, że na miedzi pierwszej litery prawie nie widać, zanim palnik skończy ostatnią
     steel, copper = excess[len(writing)]
     if copper > steel / 3:
         raise ValueError(
@@ -163,12 +153,8 @@ def render_writing(output: Path) -> None:
 
 
 def render_laminate(output: Path) -> None:
-    """Filmy `laminat` i `laminat-rekord`: okno aplikacji, w którym palnik stoi w jednym miejscu na płytce z laminatu.
-
-    W pierwszym zmieniony jest tylko materiał, a film to 3 s grzania. W drugim suwaki jadą na najcieńszą płytkę, pełną moc
-    i najmniejszy promień, a potem palnik grzeje przez sekundę. Dane do filmów to najwyższa temperatura w każdej klatce
-    i sekunda filmu, w której zapala się ostrzeżenie, a w drugim filmie płytka mija temperaturę powierzchni Słońca.
-    """
+    """Palnik stoi w jednym miejscu na laminacie. W filmie `laminat` zmieniony jest tylko materiał, a w `laminat-rekord`
+    suwaki jadą na najcieńszą płytkę, pełną moc i najmniejszy promień."""
     spot, sun_surface_c = (0.10, 0.10), 5500.0
     steady = HeaterInput(True, *spot)
     settings: dict[SettingKey, float | str] = {SettingKey.TIME_STEP: 0.01, SettingKey.TEMPO: 0.03}
@@ -217,12 +203,10 @@ def _record_steady_heating(
     sliders: list[dict[SettingKey, float | str]],
     heating_frames: int,
 ) -> tuple[list[bool], list[float]]:
-    """Nagrywa okno, w którym najpierw jadą suwaki `sliders`, a potem palnik stoi w `spot` i grzeje przez `heating_frames` klatek.
-
-    Suwaki jadą na pauzie, bo na wykresie zimnej płytki widać by było tylko rozciągnięte błędy zaokrągleń.
-    Zwraca dwie listy z wartością na klatkę: czy świeci się ostrzeżenie i najwyższa temperatura.
-    """
+    """Najpierw jadą suwaki, a potem palnik grzeje w `spot`. Zwraca dla każdej klatki, czy świeci się ostrzeżenie,
+    i najwyższą temperaturę."""
     recorder = ApplicationRecorder(settings)
+    # suwaki jadą na pauzie, bo wykres zimnej płytki pokazałby tylko rozciągnięte błędy zaokrągleń
     if sliders:
         recorder.set_playing(False)
         recorder.advance()

@@ -36,7 +36,6 @@ select = ["E4", "E501", "E7", "E9", "F", "I", "B", "UP", "SIM", "C4", "A", "N", 
 
 [tool.ruff.lint.per-file-ignores]
 "plans/**" = ["E501"]
-"prezentacja/filmy/**" = ["E501"]
 
 [tool.ruff.lint.mccabe]
 max-complexity = 15

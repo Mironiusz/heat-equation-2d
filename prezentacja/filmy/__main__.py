@@ -1,8 +1,6 @@
 """Renderuje filmy prezentacji do `prezentacja/src/filmy`.
 
-Użycie: `python prezentacja/filmy [nazwa ...]` albo `make films FILMS="nazwa ..."`, bez nazw powstają wszystkie.
-Nowy film to funkcja przyjmująca katalog wyjściowy i wpis w `RENDERERS` pod `id` slajdu.
-"""
+`python prezentacja/filmy [nazwa ...]` albo `make films FILMS="nazwa ..."`, bez nazw powstają wszystkie."""
 
 import os
 import sys
@@ -17,6 +15,7 @@ from zjawisko import render_balance, render_distance, render_materials, render_s
 
 OUTPUT_DIR = Path(__file__).resolve().parents[1] / "src" / "filmy"
 
+# klucz to `id` slajdu
 RENDERERS = {
     "tytul": render_title,
     "pytanie": render_spots,
@@ -31,18 +30,14 @@ RENDERERS = {
 
 
 def create_application() -> QApplication:
-    """Uruchamia Qt z ustawieniami, których potrzebuje nagrywanie, a które działają tylko przed startem aplikacji.
-
-    Dwukrotne powiększenie daje ostre napisy na zrzutach, a wspólny kontekst OpenGL pozwala narysować powierzchnię 3D
-    w drugim oknie tego samego procesu.
-    """
+    """Oba ustawienia działają tylko przed startem Qt. Dwukrotne powiększenie daje ostre napisy na zrzutach,
+    a wspólny kontekst OpenGL pozwala rysować powierzchnię 3D w kilku oknach po kolei."""
     os.environ["QT_SCALE_FACTOR"] = "2"
     QCoreApplication.setAttribute(Qt.ApplicationAttribute.AA_ShareOpenGLContexts)
     return QApplication(sys.argv[:1])
 
 
 def main() -> int:
-    """Renderuje filmy podane w argumentach i zwraca kod wyjścia: 1 przy nieznanej nazwie."""
     names = sys.argv[1:] or list(RENDERERS)
     unknown = [name for name in names if name not in RENDERERS]
     if unknown:
