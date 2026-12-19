@@ -1,5 +1,3 @@
-"""Testy siatki i wielkości na węzłach: rozkład źródła, nagrzewnica, pole startowe i punkty kontrolne."""
-
 import math
 
 import numpy as np
@@ -11,7 +9,6 @@ from heat2d.settings import ScenarioKind, SourceProfile
 
 
 def _source(size_m: float, center_x_m: float, center_y_m: float) -> SourceSettings:
-    """Źródło o stałej mocy z podanym bokiem i środkiem."""
     return SourceSettings(
         power_w=5.0,
         profile=SourceProfile.CONSTANT,
@@ -24,7 +21,6 @@ def _source(size_m: float, center_x_m: float, center_y_m: float) -> SourceSettin
 
 
 def test_grid_gives_long_side_the_requested_nodes_and_nearly_square_cells() -> None:
-    """Dłuższy bok ma N węzłów, a krok w obu kierunkach różni się o mniej niż 1%."""
     wide = build_grid(0.20, 0.10, 200, False)
     assert wide.shape == (200, 101)
     assert wide.spacing_x == pytest.approx(wide.spacing_y, rel=0.01)
@@ -34,13 +30,11 @@ def test_grid_gives_long_side_the_requested_nodes_and_nearly_square_cells() -> N
 
 
 def test_grid_keeps_minimum_nodes_on_short_side() -> None:
-    """Bardzo wąska płytka ma co najmniej 2 węzły na krótszym boku, a przy Dirichlecie 3."""
     assert build_grid(0.50, 0.02, 20, False).shape == (20, 2)
     assert build_grid(1.0, 0.01, 20, True).shape == (20, 3)
 
 
 def test_grid_weights_cover_area_and_perimeter() -> None:
-    """Wagi węzłów sumują się do pola płytki, a długości brzegu do obwodu."""
     grid = build_grid(0.20, 0.10, 57, False)
     assert grid.area_weights.sum() == pytest.approx(0.02)
     assert grid.edge_lengths.sum() == pytest.approx(0.60)
@@ -49,7 +43,6 @@ def test_grid_weights_cover_area_and_perimeter() -> None:
 
 
 def test_source_distribution_sums_to_one_inside_the_square() -> None:
-    """Udziały źródła sumują się do 1 i leżą tylko w kwadracie źródła."""
     grid = build_grid(0.10, 0.10, 101, False)
     share = source_distribution(grid, _source(0.02, 0.05, 0.05))
     assert share.sum() == pytest.approx(1.0)
@@ -59,7 +52,6 @@ def test_source_distribution_sums_to_one_inside_the_square() -> None:
 
 
 def test_source_smaller_than_cell_goes_to_nearest_node() -> None:
-    """Źródło mniejsze od oczka, bez węzła w środku, oddaje całą moc najbliższemu węzłowi."""
     grid = build_grid(0.10, 0.10, 11, False)
     share = source_distribution(grid, _source(0.001, 0.0349, 0.051))
     assert share.sum() == 1.0
@@ -67,7 +59,6 @@ def test_source_smaller_than_cell_goes_to_nearest_node() -> None:
 
 
 def test_heater_fully_on_plate_delivers_set_power() -> None:
-    """Koło nagrzewnicy w całości na płytce oddaje dokładnie ustawioną moc, najwięcej w środku."""
     grid = build_grid(0.20, 0.20, 201, False)
     power = heater_power_w(grid, HeaterInput(True, 0.1003, 0.0951), HeaterSettings(20.0, 0.01))
     assert power.sum() == pytest.approx(20.0, rel=1e-12)
@@ -75,7 +66,7 @@ def test_heater_fully_on_plate_delivers_set_power() -> None:
 
 
 def test_heater_at_edge_loses_part_of_power() -> None:
-    """Koło wystające poza płytkę oddaje płytce mniej niż ustawioną moc, ale więcej niż zero."""
+    """Środek koła leży na krawędzi, więc płytka dostaje około połowy mocy."""
     grid = build_grid(0.20, 0.20, 201, False)
     power = heater_power_w(grid, HeaterInput(True, 0.0, 0.1), HeaterSettings(20.0, 0.01))
     assert 0.0 < power.sum() < 20.0
@@ -83,7 +74,6 @@ def test_heater_at_edge_loses_part_of_power() -> None:
 
 
 def test_heater_smaller_than_cell_puts_power_into_nearest_node() -> None:
-    """Promień mniejszy od oczka, bez punktu siatki w kole, daje całą moc najbliższemu węzłowi wnętrza."""
     grid = build_grid(0.10, 0.10, 11, False)
     power = heater_power_w(grid, HeaterInput(True, 0.0451, 0.0549), HeaterSettings(7.0, 0.002))
     assert power.sum() == pytest.approx(7.0)
@@ -91,7 +81,6 @@ def test_heater_smaller_than_cell_puts_power_into_nearest_node() -> None:
 
 
 def test_inactive_heater_gives_zero_power() -> None:
-    """Nieaktywna nagrzewnica nie daje mocy."""
     grid = build_grid(0.10, 0.10, 21, False)
     power = heater_power_w(grid, HeaterInput(False, 0.05, 0.05), HeaterSettings(20.0, 0.01))
     assert power.shape == grid.shape
@@ -99,7 +88,6 @@ def test_inactive_heater_gives_zero_power() -> None:
 
 
 def test_initial_field_academic_and_uniform(simulation_config: SimulationConfig) -> None:
-    """Akademicki startuje od sinusów z zerowym brzegiem, a scenariusze SI od jednorodnej temperatury."""
     academic = simulation_config.scenarios[ScenarioKind.ACADEMIC]
     grid = build_grid(1.0, 1.0, 11, True)
     field = initial_field(grid, academic)
@@ -113,7 +101,6 @@ def test_initial_field_academic_and_uniform(simulation_config: SimulationConfig)
 
 
 def test_probe_points_follow_layout(simulation_config: SimulationConfig) -> None:
-    """Punkty kontrolne to środek, środek prawej krawędzi i prawy górny róg, a w elemencie także środek źródła."""
     cooling = simulation_config.scenarios[ScenarioKind.COOLING]
     probes = probe_points(build_grid(0.20, 0.10, 21, False), cooling)
     assert [(probe.index_x, probe.index_y) for probe in probes] == [(10, 5), (20, 5), (20, 10)]

@@ -1,5 +1,3 @@
-"""Testy fizyki płytki: współczynniki, granice parametrów, cykl źródła, błąd, energia, straty i bilans mocy."""
-
 import math
 from dataclasses import replace
 
@@ -33,6 +31,7 @@ _CYCLE_SOURCE = SourceSettings(
     cycle_on_s=60.0,
     cycle_off_s=40.0,
 )
+# pole 0.008 m^2, obwód 0.36 m
 _PLATE = PlateSettings("aluminum", 0.10, 0.08, 0.002, 20.0, 20.0, 10.0)
 _FRAME = FrameResult(
     generation=1,
@@ -55,7 +54,6 @@ _FRAME = FrameResult(
 
 
 def test_plate_and_academic_coefficients(simulation_config: SimulationConfig) -> None:
-    """Współczynniki płytki to `rho c d`, `k d`, `2 h`, `h d` i temperatura otoczenia, a akademickie (1, 1, 0, 0, 0)."""
     plate = simulation_config.scenarios[ScenarioKind.COOLING].plate
     assert plate is not None
     coefficients = plate_coefficients(simulation_config.materials["carbon_steel"], plate)
@@ -68,14 +66,13 @@ def test_plate_and_academic_coefficients(simulation_config: SimulationConfig) ->
 
 
 def test_heat_transfer_max_is_fixed_for_metals_and_biot_for_fr4(simulation_config: SimulationConfig) -> None:
-    """Dla metali obowiązuje stały limit 100, a dla FR4 granica Biota `0.1 * k_poprzek / d`."""
+    """Granica Biota dla FR4 grubości 2 mm to 0.1 * 0.29 / 0.002 = 14.5 W/(m^2 K)."""
     assert max_heat_transfer(simulation_config.materials["carbon_steel"], 0.005) == 100.0
     assert max_heat_transfer(simulation_config.materials["fr4"], 0.002) == pytest.approx(14.5)
     assert max_heat_transfer(simulation_config.materials["fr4"], 0.0002) == 100.0
 
 
 def test_source_in_plate_is_unchanged_or_pulled_inside() -> None:
-    """Źródło na płytce zostaje bez zmian, a wystające jest dociągane bokiem i środkiem."""
     assert fit_source_to_plate(_CYCLE_SOURCE, _PLATE) == _CYCLE_SOURCE
     shifted = fit_source_to_plate(replace(_CYCLE_SOURCE, center_x_m=0.099, center_y_m=0.001), _PLATE)
     assert shifted.center_x_m == pytest.approx(0.09)
@@ -88,7 +85,6 @@ def test_source_in_plate_is_unchanged_or_pulled_inside() -> None:
 
 
 def test_source_power_follows_cycle_boundaries() -> None:
-    """Cykl włącza moc na początku okresu i wyłącza po czasie włączenia, a stały profil daje zawsze pełną moc."""
     assert source_power_w(_CYCLE_SOURCE, 0.0) == 5.0
     assert source_power_w(_CYCLE_SOURCE, 59.999) == 5.0
     assert source_power_w(_CYCLE_SOURCE, 60.0) == 0.0
@@ -99,7 +95,7 @@ def test_source_power_follows_cycle_boundaries() -> None:
 
 
 def test_error_norms_use_interior_nodes_only() -> None:
-    """Rozwiązanie dokładne zanika jak `exp(-2 pi^2 t)`, a błąd liczony jest tylko po wnętrzu."""
+    """Błąd 0.3 w jednym z dziewięciu węzłów wnętrza daje RMS 0.1."""
     grid = build_grid(1.0, 1.0, 5, True)
     exact = exact_academic_field(grid, 0.1)
     assert exact[2, 2] == pytest.approx(math.exp(-2 * math.pi**2 * 0.1))
@@ -112,7 +108,6 @@ def test_error_norms_use_interior_nodes_only() -> None:
 
 
 def test_energy_and_heat_loss(simulation_config: SimulationConfig) -> None:
-    """Energia to `C * suma(w u)`, a moc oddana to ujście przez powierzchnie i krawędzie przy nadwyżce nad otoczeniem."""
     coefficients = plate_coefficients(simulation_config.materials["aluminum"], _PLATE)
     grid = build_grid(_PLATE.width_m, _PLATE.height_m, 21, False)
     field = np.full(grid.shape, 30.0)
@@ -123,7 +118,6 @@ def test_energy_and_heat_loss(simulation_config: SimulationConfig) -> None:
 
 
 def test_heat_loss_split_separates_surfaces_and_edges(simulation_config: SimulationConfig) -> None:
-    """Pole jednorodne 10 K nad otoczeniem oddaje `2h * A * 10` przez powierzchnie i `h d * L * 10` przez krawędzie."""
     coefficients = plate_coefficients(simulation_config.materials["aluminum"], _PLATE)
     grid = build_grid(_PLATE.width_m, _PLATE.height_m, 21, False)
     field = np.full(grid.shape, 30.0)
@@ -133,7 +127,6 @@ def test_heat_loss_split_separates_surfaces_and_edges(simulation_config: Simulat
 
 
 def test_power_balance_divides_frame_heat_by_duration() -> None:
-    """Moce klatki to jej ciepła przez czas kroków, `dE/dt` to różnica energii przez ten czas, a `values()` idzie w kolejności krzywych."""
     balance = power_balance(_FRAME)
     assert balance is not None
     assert balance.time == 12.4
@@ -151,7 +144,6 @@ def test_power_balance_divides_frame_heat_by_duration() -> None:
 
 
 def test_power_balance_is_none_for_frame_without_steps() -> None:
-    """Klatka bez kroków nie daje punktu bilansu."""
     assert (
         power_balance(
             replace(
@@ -169,7 +161,7 @@ def test_power_balance_is_none_for_frame_without_steps() -> None:
 
 
 def test_over_limit_compares_with_material_limit(simulation_config: SimulationConfig) -> None:
-    """Ostrzeżenie dotyczy tylko temperatury powyżej granicznej."""
+    """Granica FR4 to 130 C."""
     fr4 = simulation_config.materials["fr4"]
     assert is_over_limit(130.5, fr4)
     assert not is_over_limit(130.0, fr4)

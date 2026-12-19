@@ -1,9 +1,5 @@
-"""Pomiar liczby klatek na sekundę okna symulacji dla zadanych rozmiarów siatki.
-
-Uruchomienie: `make measure-fps N="500 550 600"`.
-Okno ma widoczne cztery panele i wszystkie siedem krzywych bilansu mocy. Wynik służy do ustalenia pełnego limitu siatki
-`GRID_NODES_FULL_LIMIT` w `heat2d/settings.py`.
-"""
+"""Pomiar FPS okna dla podanych rozmiarów siatki: `make measure-fps N="700 750 800"`.
+Wynik służy do ustalenia `GRID_NODES_FULL_LIMIT` w `heat2d/settings.py`."""
 
 import sys
 
@@ -19,14 +15,7 @@ _USAGE = "Użycie: python tools/measure_frame_rate.py N [N ...], gdzie N to licz
 
 
 def measure_frame_rate(grid_nodes: int, warmup_s: float = 2.0, measure_s: float = 10.0) -> float:
-    """Mierzy średnie FPS prawdziwego okna symulacji płytki do grzania przy siatce `grid_nodes` węzłów na bok.
-
-    Okno jest zmaksymalizowane, cztery panele widoczne, wszystkie krzywe bilansu włączone, skala stała, nagrzewnica
-    nieaktywna, a tempo równe krokowi czasu, więc każda klatka liczy dokładnie jeden krok (z pominięciem limitu suwaków).
-    Po rozgrzewce, która obejmuje też budowę solvera dla nowej siatki, zlicza klatki z sygnału `frame_rendered`
-    przez `measure_s` sekund.
-    Wymaga działającej instancji `QApplication`.
-    """
+    """Tempo równe krokowi czasu daje jeden krok na klatkę. Rozgrzewka obejmuje budowę solvera dla nowej siatki."""
     config = load_config(DEFAULT_CONFIG_PATH)
     window = MainWindow(config)
     time_step = config.scenarios[_MEASURED_SCENARIO].time_step
@@ -56,22 +45,19 @@ def measure_frame_rate(grid_nodes: int, warmup_s: float = 2.0, measure_s: float 
 
 
 def _wait(seconds: float) -> None:
-    """Kręci pętlą zdarzeń Qt przez zadany czas, żeby timer okna mógł liczyć i rysować klatki."""
+    """Zwykłe `sleep` zatrzymałoby okno, dlatego czeka pętla zdarzeń Qt."""
     loop = QEventLoop()
     QTimer.singleShot(round(seconds * 1000), loop.quit)
     loop.exec()
 
 
 def main() -> int:
-    """Mierzy FPS dla każdego N z wiersza poleceń i wypisuje tabelę, bez argumentów pokazuje sposób użycia.
-
-    Konteksty OpenGL kolejnych okien są współdzielone, bo pyqtgraph trzyma skompilowane shadery w globalnym cache
-    i bez tego drugie okno w tym samym procesie dostaje program shadera z kontekstu, który już nie istnieje.
-    """
     if len(sys.argv) < 2:
         print(_USAGE, file=sys.stderr)
         return 2
     grid_sizes = [int(argument) for argument in sys.argv[1:]]
+    # pyqtgraph trzyma skompilowane shadery globalnie, więc bez wspólnego kontekstu OpenGL drugie okno
+    # dostałoby shader z kontekstu, który już nie istnieje
     QApplication.setAttribute(Qt.ApplicationAttribute.AA_ShareOpenGLContexts)
     app = QApplication(sys.argv)
     app.setQuitOnLastWindowClosed(False)

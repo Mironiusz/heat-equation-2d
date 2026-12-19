@@ -1,5 +1,3 @@
-"""Testy scenariuszowe: zachowanie symulacji opisane kryteriami akceptacji PRD (4-8 i 11) i bilans mocy na klatkę (kryteria 6-8 PRD bilansu mocy)."""
-
 import itertools
 import math
 
@@ -23,17 +21,20 @@ from heat2d.solver import CrankNicolsonSolver
 _IDLE_HEATER = HeaterInput(False, 0.0, 0.0)
 _CONVERGENCE_GRIDS = (17, 33, 65, 129)
 _CONVERGENCE_TIME = 0.125
+# teoria daje rząd 2
 _ORDER_RANGE = (1.9, 2.1)
 _ENERGY_TOLERANCE = 1e-9
+# zmiana energii płytki na sekundę jako ułamek mocy źródła, od której uznajemy równowagę
 _EQUILIBRIUM_RATE = 1e-9
 _EQUILIBRIUM_TOLERANCE = 1e-6
 _SPLIT_TOLERANCE = 1e-12
 _POWER_BALANCE_TOLERANCE = 1e-9
+# największy dopuszczalny skok dE/dt po zmianie materiału na żywo
 _LIVE_CHANGE_JUMP = 0.05
 
 
 def _academic_error(grid_nodes: int) -> ErrorNorms:
-    """Liczy scenariusz akademicki do `t = 0.125` przy `dt = dx / 4` i zwraca błąd po węzłach wnętrza."""
+    """Krok czasu maleje razem z oczkiem siatki, więc błąd powinien maleć w drugim rzędzie."""
     grid = build_grid(1.0, 1.0, grid_nodes, True)
     time_step = grid.spacing_x / 4
     steps = round(_CONVERGENCE_TIME / time_step)
@@ -46,22 +47,20 @@ def _academic_error(grid_nodes: int) -> ErrorNorms:
 
 
 def _run_until(session: SimulationSession, time_s: float) -> FrameResult:
-    """Przesuwa sesję klatkami do zadanego czasu i zwraca ostatnią klatkę."""
     frame = session.current_frame()
+    # 1e-9 to zapas na zaokrąglenia czasu
     while session.time < time_s - 1e-9:
         frame = session.advance_frame(_IDLE_HEATER)
     return frame
 
 
 def _require_balance(frame: FrameResult) -> PowerBalance:
-    """Bilans mocy klatki z krokami, brak bilansu oznacza błąd testu."""
     balance = power_balance(frame)
     assert balance is not None
     return balance
 
 
 def _assert_balance_closes(balance: PowerBalance) -> None:
-    """Składowe sumują się do dostarczonej i oddanej, a `dE/dt` równa się dostarczonej minus oddanej (kryterium 6)."""
     assert abs(balance.source_w + balance.heater_w - balance.supplied_w) <= _SPLIT_TOLERANCE * abs(balance.supplied_w)
     assert abs(balance.surface_w + balance.edges_w - balance.lost_w) <= _SPLIT_TOLERANCE * abs(balance.lost_w)
     scale = max(abs(balance.supplied_w), abs(balance.lost_w))
@@ -69,12 +68,10 @@ def _assert_balance_closes(balance: PowerBalance) -> None:
 
 
 def _spread(frame: FrameResult) -> float:
-    """Rozrzut temperatury na płytce: różnica między najcieplejszym a najzimniejszym węzłem."""
     return float(np.max(frame.field) - np.min(frame.field))
 
 
 def test_academic_error_decreases_with_second_order() -> None:
-    """Przy zagęszczaniu siatki i kroku czasu błąd max i RMS maleje w drugim rzędzie (kryterium 5, tolerancja [1.9, 2.1])."""
     errors = [_academic_error(nodes) for nodes in _CONVERGENCE_GRIDS]
     for coarse, fine in itertools.pairwise(errors):
         assert _ORDER_RANGE[0] <= math.log2(coarse.max_abs / fine.max_abs) <= _ORDER_RANGE[1]
@@ -83,7 +80,6 @@ def test_academic_error_decreases_with_second_order() -> None:
 
 @pytest.mark.parametrize("kind", [ScenarioKind.COOLING, ScenarioKind.HEATED_ELEMENT, ScenarioKind.HEATING_PLATE])
 def test_energy_balance_holds_with_active_heater(simulation_config: SimulationConfig, kind: ScenarioKind) -> None:
-    """Po 200 krokach z aktywną nagrzewnicą zmiana energii płytki równa się ciepłu dostarczonemu minus oddanemu (kryterium 6)."""
     session = SimulationSession(simulation_config)
     session.apply_changes(
         {SettingKey.SCENARIO: kind.value, SettingKey.GRID_NODES: 60.0, SettingKey.TIME_STEP: 0.5, SettingKey.TEMPO: 5.0}
@@ -106,7 +102,6 @@ def test_energy_balance_holds_with_active_heater(simulation_config: SimulationCo
 
 
 def test_element_reaches_power_balance_at_constant_power(simulation_config: SimulationConfig) -> None:
-    """Przy stałej mocy element dochodzi do równowagi, w której moc oddana równa się mocy źródła (kryterium 7)."""
     session = SimulationSession(simulation_config)
     session.apply_changes(
         {
@@ -134,7 +129,6 @@ def test_element_reaches_power_balance_at_constant_power(simulation_config: Simu
 
 
 def test_copper_evens_out_temperature_faster_than_steel_without_time_reset(simulation_config: SimulationConfig) -> None:
-    """Przełączenie stali na miedź nie zeruje czasu, a rozrzut po 300 s jest co najmniej dwa razy mniejszy niż na stali (kryterium 4)."""
     steel = SimulationSession(simulation_config)
     steel.apply_changes(
         {SettingKey.SCENARIO: ScenarioKind.COOLING.value, SettingKey.GRID_NODES: 50.0, SettingKey.TEMPO: 10.0}
@@ -152,7 +146,7 @@ def test_copper_evens_out_temperature_faster_than_steel_without_time_reset(simul
 
 
 def test_cycle_heats_and_cools_source_center_every_60_seconds(simulation_config: SimulationConfig) -> None:
-    """W cyklu 60/60 s temperatura w środku źródła rośnie w [0, 60] i [120, 180] s, a spada w [60, 120] s (kryterium 8)."""
+    """Cykl z pliku konfiguracyjnego to 60 s grzania i 60 s przerwy."""
     session = SimulationSession(simulation_config)
     session.apply_changes(
         {SettingKey.SCENARIO: ScenarioKind.HEATED_ELEMENT.value, SettingKey.GRID_NODES: 60.0, SettingKey.TEMPO: 5.0}
@@ -167,7 +161,7 @@ def test_cycle_heats_and_cools_source_center_every_60_seconds(simulation_config:
 
 
 def test_fr4_warning_appears_at_once_and_clears_below_glass_transition(simulation_config: SimulationConfig) -> None:
-    """FR4 w stygnięciu przy 200 C od razu ostrzega, ostrzeżenie gaśnie poniżej 130 C, a stal przy 200 C nie ostrzega (kryterium 11)."""
+    """Stygnięcie zaczyna się od 200 C, a zeszklenie FR4 jest przy 130 C."""
     session = SimulationSession(simulation_config)
     session.apply_changes(
         {SettingKey.SCENARIO: ScenarioKind.COOLING.value, SettingKey.GRID_NODES: 50.0, SettingKey.TEMPO: 1.0}
@@ -184,7 +178,6 @@ def test_fr4_warning_appears_at_once_and_clears_below_glass_transition(simulatio
 
 @pytest.mark.parametrize("kind", [ScenarioKind.COOLING, ScenarioKind.HEATED_ELEMENT, ScenarioKind.HEATING_PLATE])
 def test_power_balance_closes_in_every_frame(simulation_config: SimulationConfig, kind: ScenarioKind) -> None:
-    """W każdej klatce z aktywną nagrzewnicą składowe sumują się do mocy łącznych, a `dE/dt` domyka bilans z resztą 1e-9 (kryterium 6)."""
     session = SimulationSession(simulation_config)
     session.apply_changes(
         {SettingKey.SCENARIO: kind.value, SettingKey.GRID_NODES: 60.0, SettingKey.TIME_STEP: 0.5, SettingKey.TEMPO: 5.0}
@@ -201,7 +194,6 @@ def test_power_balance_closes_in_every_frame(simulation_config: SimulationConfig
 
 
 def test_live_material_and_thickness_change_keeps_power_balance(simulation_config: SimulationConfig) -> None:
-    """Zmiana stali na aluminium i grubości na 3 mm na żywo domyka bilans w klatce zmiany i nie daje piku `dE/dt` (kryterium 7)."""
     session = SimulationSession(simulation_config)
     session.apply_changes({SettingKey.SCENARIO: ScenarioKind.COOLING.value, SettingKey.GRID_NODES: 60.0})
     previous = _require_balance(session.advance_frame(_IDLE_HEATER))
@@ -214,7 +206,7 @@ def test_live_material_and_thickness_change_keeps_power_balance(simulation_confi
 
 
 def test_frame_without_steps_has_no_power_point_and_academic_heat_is_zero(simulation_config: SimulationConfig) -> None:
-    """Klatka bez kroków nie daje punktu bilansu, a klatka akademicka z krokami ma zerowe energie i ciepła (kryterium 8)."""
+    """Tempo 0.1 s jest mniejsze od kroku 0.5 s, więc pierwsza klatka nie ma żadnego kroku."""
     session = SimulationSession(simulation_config)
     session.apply_changes(
         {

@@ -1,5 +1,3 @@
-"""Testy sesji symulacji: skutki zmian ustawień, nagrzewnica, składowe bilansu klatki, liczba kroków i skale kolorów."""
-
 import numpy as np
 import pytest
 
@@ -11,7 +9,6 @@ _IDLE_HEATER = HeaterInput(False, 0.0, 0.0)
 
 
 def test_startup_state_is_paused_heating_plate_at_ambient(simulation_config: SimulationConfig) -> None:
-    """Start to płytka do grzania z aluminium, 20 C wszędzie, czas 0 i włączona nagrzewnica (kryterium 1 bez okna)."""
     session = SimulationSession(simulation_config)
     frame = session.current_frame()
     assert session.scenario == ScenarioKind.HEATING_PLATE
@@ -27,7 +24,6 @@ def test_startup_state_is_paused_heating_plate_at_ambient(simulation_config: Sim
 
 
 def test_restart_changes_reset_time_and_bump_generation(simulation_config: SimulationConfig) -> None:
-    """Zmiana siatki, wymiaru płytki albo scenariusza startuje symulację od nowa."""
     session = SimulationSession(simulation_config)
     session.apply_changes({SettingKey.SCENARIO: ScenarioKind.COOLING.value})
     start_generation = session.current_frame().generation
@@ -44,7 +40,6 @@ def test_restart_changes_reset_time_and_bump_generation(simulation_config: Simul
 
 
 def test_live_changes_keep_field_and_time(simulation_config: SimulationConfig) -> None:
-    """Zmiana materiału, h, otoczenia, kroku czasu i tempa działa na bieżącym polu bez zerowania czasu."""
     session = SimulationSession(simulation_config)
     session.apply_changes({SettingKey.SCENARIO: ScenarioKind.COOLING.value, SettingKey.GRID_NODES: 30.0})
     session.advance_frame(_IDLE_HEATER)
@@ -66,7 +61,6 @@ def test_live_changes_keep_field_and_time(simulation_config: SimulationConfig) -
 
 
 def test_initial_temperature_applies_from_next_start(simulation_config: SimulationConfig) -> None:
-    """Temperatura początkowa nie zmienia bieżącego pola, działa dopiero po restarcie."""
     session = SimulationSession(simulation_config)
     assert not session.apply_changes({SettingKey.INITIAL_TEMPERATURE: 80.0})
     assert np.all(session.current_frame().field == 20.0)
@@ -75,7 +69,7 @@ def test_initial_temperature_applies_from_next_start(simulation_config: Simulati
 
 
 def test_heat_transfer_is_clipped_after_switch_to_fr4(simulation_config: SimulationConfig) -> None:
-    """Po zmianie materiału na FR4 `h` powyżej granicy Biota jest obcinane, tak samo po zmianie grubości."""
+    """Granica Biota dla FR4 to 14.5 przy grubości 2 mm i 5.8 przy 5 mm."""
     session = SimulationSession(simulation_config)
     session.apply_changes({SettingKey.SCENARIO: ScenarioKind.COOLING.value, SettingKey.HEAT_TRANSFER: 60.0})
     session.apply_changes({SettingKey.MATERIAL: "fr4"})
@@ -89,7 +83,7 @@ def test_heat_transfer_is_clipped_after_switch_to_fr4(simulation_config: Simulat
 
 
 def test_source_is_pulled_inside_smaller_plate(simulation_config: SimulationConfig) -> None:
-    """Po zmniejszeniu płytki źródło elementu zostaje dociągnięte tak, żeby leżało na płytce."""
+    """Źródło ma 2 cm, więc na płytce 4 cm środek może być najdalej na 3 cm."""
     session = SimulationSession(simulation_config)
     session.apply_changes({SettingKey.SCENARIO: ScenarioKind.HEATED_ELEMENT.value})
     session.apply_changes({SettingKey.PLATE_WIDTH: 0.04})
@@ -109,7 +103,7 @@ def test_source_is_pulled_inside_smaller_plate(simulation_config: SimulationConf
 
 
 def test_slider_ranges_follow_plate_and_source(simulation_config: SimulationConfig) -> None:
-    """Górę `h` ogranicza materiał z grubością, a bok i środek źródła wymiary płytki."""
+    """Źródło ma 2 cm, więc środek nie podchodzi do krawędzi bliżej niż na 1 cm."""
     session = SimulationSession(simulation_config)
     assert session.slider_range(SettingKey.SOURCE_SIZE) == Range(0.005, 0.10)
     assert session.slider_value(SettingKey.SOURCE_SIZE) is None
@@ -130,7 +124,6 @@ def test_slider_ranges_follow_plate_and_source(simulation_config: SimulationConf
 
 
 def test_settings_of_each_scenario_are_remembered(simulation_config: SimulationConfig) -> None:
-    """Powrót do scenariusza zastaje jego ostatnie ustawienia, a nagrzewnica ma wspólne ustawienia."""
     session = SimulationSession(simulation_config)
     session.apply_changes({SettingKey.SCENARIO: ScenarioKind.COOLING.value, SettingKey.MATERIAL: "copper"})
     session.apply_changes({SettingKey.HEATER_POWER: 50.0, SettingKey.HEATER_RADIUS: 0.02})
@@ -142,7 +135,6 @@ def test_settings_of_each_scenario_are_remembered(simulation_config: SimulationC
 
 
 def test_heater_mode_rules(simulation_config: SimulationConfig) -> None:
-    """Nagrzewnicy nie da się włączyć w akademickim, a w pozostałych scenariuszach przełącza się ręcznie."""
     session = SimulationSession(simulation_config)
     session.set_heater_mode(False)
     assert not session.heater_mode
@@ -156,7 +148,6 @@ def test_heater_mode_rules(simulation_config: SimulationConfig) -> None:
 
 
 def test_plate_and_source_settings_are_rejected_where_they_do_not_apply(simulation_config: SimulationConfig) -> None:
-    """Ustawienie płytki w akademickim, źródła bez źródła i nieznany materiał są błędem."""
     session = SimulationSession(simulation_config)
     with pytest.raises(ValueError, match="source_power"):
         session.apply_changes({SettingKey.SOURCE_POWER: 3.0})
@@ -168,7 +159,6 @@ def test_plate_and_source_settings_are_rejected_where_they_do_not_apply(simulati
 
 
 def test_inactive_heater_does_not_change_field(simulation_config: SimulationConfig) -> None:
-    """Włączony tryb nagrzewnicy bez wciśniętego przycisku nie grzeje płytki w temperaturze otoczenia."""
     session = SimulationSession(simulation_config)
     session.apply_changes({SettingKey.GRID_NODES: 30.0})
     frame = session.advance_frame(HeaterInput(False, 0.1, 0.1))
@@ -178,7 +168,7 @@ def test_inactive_heater_does_not_change_field(simulation_config: SimulationConf
 
 
 def test_active_heater_heats_only_in_heater_mode(simulation_config: SimulationConfig) -> None:
-    """Aktywna nagrzewnica podnosi temperaturę pod kołem, a po wyłączeniu trybu już nie grzeje."""
+    """20 W to moc nagrzewnicy z pliku konfiguracyjnego."""
     session = SimulationSession(simulation_config)
     session.apply_changes({SettingKey.GRID_NODES: 41.0})
     heated = session.advance_frame(HeaterInput(True, 0.1, 0.1))
@@ -190,7 +180,6 @@ def test_active_heater_heats_only_in_heater_mode(simulation_config: SimulationCo
 
 
 def test_academic_frame_reports_error_and_fixed_unit_scale(simulation_config: SimulationConfig) -> None:
-    """Klatka akademicka ma błąd względem rozwiązania dokładnego, skalę [0, 1] i zerowe energie."""
     session = SimulationSession(simulation_config)
     session.apply_changes({SettingKey.SCENARIO: ScenarioKind.ACADEMIC.value, SettingKey.GRID_NODES: 21.0})
     frame = session.advance_frame(_IDLE_HEATER)
@@ -203,7 +192,6 @@ def test_academic_frame_reports_error_and_fixed_unit_scale(simulation_config: Si
 
 
 def test_frame_splits_supplied_and_lost_heat(simulation_config: SimulationConfig) -> None:
-    """Klatka niesie czas kroków, energię na początku i ciepło osobno ze źródła, nagrzewnicy, powierzchni i krawędzi."""
     session = SimulationSession(simulation_config)
     session.apply_changes({SettingKey.GRID_NODES: 41.0})
     heater = HeaterInput(True, 0.1, 0.1)
@@ -222,7 +210,6 @@ def test_frame_splits_supplied_and_lost_heat(simulation_config: SimulationConfig
 
 
 def test_current_frame_has_no_heat_and_starts_at_its_energy(simulation_config: SimulationConfig) -> None:
-    """Klatka bez kroku ma zerowy czas kroków, zerowe ciepła i energię na początku równą energii płytki."""
     session = SimulationSession(simulation_config)
     session.apply_changes({SettingKey.SCENARIO: ScenarioKind.COOLING.value, SettingKey.GRID_NODES: 30.0})
     session.advance_frame(_IDLE_HEATER)
@@ -234,7 +221,7 @@ def test_current_frame_has_no_heat_and_starts_at_its_energy(simulation_config: S
 
 
 def test_steps_for_frame_carry_fraction_of_step() -> None:
-    """Gdy tempo nie jest wielokrotnością kroku, reszta przechodzi na kolejne klatki i suma kroków się zgadza."""
+    """Tempo 0.05 to dwa i pół kroku po 0.02."""
     debt = 0.0
     counts = []
     for _ in range(100):
@@ -246,20 +233,19 @@ def test_steps_for_frame_carry_fraction_of_step() -> None:
 
 
 def test_steps_for_frame_tolerates_rounding() -> None:
-    """Tempo równe trzem krokom daje trzy kroki mimo błędu zaokrąglenia `0.3 / 0.1`."""
+    """0.3 / 0.1 wychodzi w komputerze trochę mniej niż 3."""
     steps, debt = steps_for_frame(0.0, 0.3, 0.1)
     assert steps == 3
     assert abs(debt) < 1e-12
 
 
 def test_fixed_color_range_starts_between_ambient_and_initial() -> None:
-    """Start obejmuje otoczenie i temperaturę początkową, a przy równych dostaje 10 K w górę."""
+    """Przy równych temperaturach skala dostaje 10 K w górę."""
     assert fixed_color_range(None, np.full((3, 3), 200.0), 20.0, 200.0) == ColorRange(20.0, 200.0)
     assert fixed_color_range(None, np.full((3, 3), 20.0), 20.0, 20.0) == ColorRange(20.0, 30.0)
 
 
 def test_fixed_color_range_only_expands() -> None:
-    """Skala rozszerza się w górę i w dół, także przy chłodniejszym otoczeniu, ale nigdy się nie zawęża."""
     start = ColorRange(20.0, 30.0)
     hotter = fixed_color_range(start, np.array([[20.0, 45.0]]), 20.0, 20.0)
     assert hotter == ColorRange(20.0, 45.0)
@@ -270,7 +256,7 @@ def test_fixed_color_range_only_expands() -> None:
 
 
 def test_auto_color_range_follows_frame_and_widens_uniform_field() -> None:
-    """Skala automatyczna to min i max klatki, a pole jednorodne dostaje symetrycznie 0.01."""
+    """Jednorodne pole dostaje rozpiętość 0.01."""
     assert auto_color_range(np.array([[1.0, 4.0]])) == ColorRange(1.0, 4.0)
     uniform = auto_color_range(np.full((4, 4), 20.0))
     assert uniform.low == pytest.approx(19.995)
@@ -297,5 +283,4 @@ def test_auto_color_range_follows_frame_and_widens_uniform_field() -> None:
 def test_heater_mode_transitions(
     previous: bool, old_kind: ScenarioKind | None, new_kind: ScenarioKind, expected: bool
 ) -> None:
-    """Wejście do płytki do grzania włącza nagrzewnicę, wyjście wyłącza, akademicki zawsze wyłącza, reszta zachowuje stan."""
     assert next_heater_mode(previous, old_kind, new_kind) is expected
