@@ -7,7 +7,16 @@ import numpy as np
 from filmy_encoder import FRAMES_PER_SECOND, FilmWriter
 from filmy_palnik import build_circle, build_heater_path, build_symbol_strokes
 from filmy_panele import PanelPlace, compose_panels, create_panel
-from filmy_solver import IDLE_HEATER, build_heat_image, build_heat_row, build_session, iterate_frames, require_rounded, resolve_mark_s, write_film_data
+from filmy_solver import (
+    IDLE_HEATER,
+    build_heat_image,
+    build_heat_row,
+    build_session,
+    iterate_frames,
+    require_rounded,
+    resolve_mark_s,
+    write_film_data,
+)
 from PySide6.QtCore import QRect, QSize
 from PySide6.QtGui import QImage
 
@@ -84,7 +93,10 @@ def render_spots(output: Path) -> None:
     color_range = ColorRange(20.0, 140.0)
     heat_map, surface = create_panel(HeatMapPanel, QSize(860, 640)), create_panel(SurfacePanel, QSize(2160, 1920))
     heat_map.set_length_unit(CENTIMETERS)
-    places = [PanelPlace(heat_map, QRect(0, 0, 860, 640)), PanelPlace(surface, QRect(860, 0, 580, 640), (0.29, 0.26, 0.333, 0.414))]
+    places = [
+        PanelPlace(heat_map, QRect(0, 0, 860, 640)),
+        PanelPlace(surface, QRect(860, 0, 580, 640), (0.29, 0.26, 0.333, 0.414)),
+    ]
     excess = []
     with FilmWriter(output / "pytanie.webm", "4M") as writer:
         for k in range(seconds * FRAMES_PER_SECOND):
@@ -92,9 +104,13 @@ def render_spots(output: Path) -> None:
             for panel in (heat_map, surface):
                 panel.update_field(frame.field, color_range, session.grid)
             heat_map.apply_scene_changes()
-            excess.append([_resolve_temperature(session, frame.field, center) - color_range.low for _, _, center, _ in spots])
+            excess.append(
+                [_resolve_temperature(session, frame.field, center) - color_range.low for _, _, center, _ in spots]
+            )
             writer.add(compose_panels(places, 1440, 640))
-    wide, _, narrow = (1 - after / before for before, after in zip(excess[0], excess[checked_s * FRAMES_PER_SECOND], strict=True))
+    wide, _, narrow = (
+        1 - after / before for before, after in zip(excess[0], excess[checked_s * FRAMES_PER_SECOND], strict=True)
+    )
     if wide >= 0.1 or narrow <= 0.5:
         raise ValueError(f"pytanie: po {checked_s} s szeroka plama straciła {wide:.0%} nadwyżki, a wąska {narrow:.0%}")
 
@@ -172,9 +188,13 @@ def render_materials(output: Path) -> None:
             writer.add(build_heat_row([frame.field for frame in frames], color_range, (440, 440), gap=60))
             hottest.append([round(frame.max_temperature, 2) for frame in frames])
 
-    for session, temperature_c, (key, shown_c, shown_diffusivity, digits) in zip(sessions, hottest[-1], plates, strict=True):
+    for session, temperature_c, (key, shown_c, shown_diffusivity, digits) in zip(
+        sessions, hottest[-1], plates, strict=True
+    ):
         require_rounded(f"materialy, {key}, temperatura", temperature_c, shown_c, 0)
-        require_rounded(f"materialy, {key}, dyfuzyjność", _resolve_diffusivity_mm2_s(session), shown_diffusivity, digits)
+        require_rounded(
+            f"materialy, {key}, dyfuzyjność", _resolve_diffusivity_mm2_s(session), shown_diffusivity, digits
+        )
     write_film_data(output / "materialy.json", {"fps": FRAMES_PER_SECOND, "max_temperature_c": hottest})
 
 
@@ -216,7 +236,9 @@ def _create_map() -> HeatMapPanel:
     return heat_map
 
 
-def _fix_axes(plot: TimePlotPanel | PowerBalancePanel, seconds: tuple[float, float], values: tuple[float, float]) -> None:
+def _fix_axes(
+    plot: TimePlotPanel | PowerBalancePanel, seconds: tuple[float, float], values: tuple[float, float]
+) -> None:
     """Ustawia wykresowi osie na cały film i przenosi legendę w prawy dolny róg, bo w lewym górnym zasłaniałaby krzywe.
 
     Wykres aplikacji sam dopasowuje osie do danych, więc na pustej pierwszej klatce pokazywałby przypadkowy zakres,

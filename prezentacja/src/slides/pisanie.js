@@ -43,7 +43,9 @@ export default {
   animate(section) {
     const line = token('--line');
     const state = { show: 0 };
-    paintLayer(section, (ctx) => PLATES.forEach((plate) => strokeFrame(ctx, plate, { color: line, alpha: state.show })));
+    paintLayer(section, (ctx) =>
+      PLATES.forEach((plate) => strokeFrame(ctx, plate, { color: line, alpha: state.show })),
+    );
     return [
       (tl) => {
         write(tl, glyphs(section, 'tytul'), { at: 0.3 });

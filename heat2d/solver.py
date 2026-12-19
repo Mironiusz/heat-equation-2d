@@ -70,8 +70,12 @@ class CrankNicolsonSolver:
         self._stiffness_y = stiffness_y
         self._conduction_y = conduction_scale * weights_y[None, :]
         self._conduction_x = conduction_scale * weights_x[:, None]
-        self._explicit_mass = (coefficients.heat_capacity - time_step / 2 * coefficients.surface_loss) * np.outer(weights_x, weights_y)
-        ambient_power = (coefficients.surface_loss * grid.area_weights + coefficients.edge_loss * grid.edge_lengths) * coefficients.ambient_c
+        self._explicit_mass = (coefficients.heat_capacity - time_step / 2 * coefficients.surface_loss) * np.outer(
+            weights_x, weights_y
+        )
+        ambient_power = (
+            coefficients.surface_loss * grid.area_weights + coefficients.edge_loss * grid.edge_lengths
+        ) * coefficients.ambient_c
         self._ambient_forcing = time_step * ambient_power
         self._vectors_x = vectors_x
         self._vectors_y = vectors_y

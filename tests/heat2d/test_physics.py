@@ -24,7 +24,15 @@ from heat2d.physics import (
 )
 from heat2d.settings import BalanceCurve, ScenarioKind, SourceProfile
 
-_CYCLE_SOURCE = SourceSettings(power_w=5.0, profile=SourceProfile.CYCLE, size_m=0.02, center_x_m=0.05, center_y_m=0.05, cycle_on_s=60.0, cycle_off_s=40.0)
+_CYCLE_SOURCE = SourceSettings(
+    power_w=5.0,
+    profile=SourceProfile.CYCLE,
+    size_m=0.02,
+    center_x_m=0.05,
+    center_y_m=0.05,
+    cycle_on_s=60.0,
+    cycle_off_s=40.0,
+)
 _PLATE = PlateSettings("aluminum", 0.10, 0.08, 0.002, 20.0, 20.0, 10.0)
 _FRAME = FrameResult(
     generation=1,
@@ -57,7 +65,13 @@ def test_plate_and_academic_coefficients(simulation_config: SimulationConfig) ->
     assert coefficients.edge_loss == pytest.approx(10.0 * 0.002)
     assert coefficients.ambient_c == 20.0
     academic = academic_coefficients()
-    assert (academic.heat_capacity, academic.conductance, academic.surface_loss, academic.edge_loss, academic.ambient_c) == (1.0, 1.0, 0.0, 0.0, 0.0)
+    assert (
+        academic.heat_capacity,
+        academic.conductance,
+        academic.surface_loss,
+        academic.edge_loss,
+        academic.ambient_c,
+    ) == (1.0, 1.0, 0.0, 0.0, 0.0)
 
 
 def test_heat_transfer_max_is_fixed_for_metals_and_biot_for_fr4(simulation_config: SimulationConfig) -> None:
@@ -146,7 +160,20 @@ def test_power_balance_divides_frame_heat_by_duration() -> None:
 
 def test_power_balance_is_none_for_frame_without_steps() -> None:
     """Klatka bez kroków nie daje punktu bilansu."""
-    assert power_balance(replace(_FRAME, steps=0, duration_s=0.0, heat_source_j=0.0, heat_heater_j=0.0, heat_surface_j=0.0, heat_edges_j=0.0)) is None
+    assert (
+        power_balance(
+            replace(
+                _FRAME,
+                steps=0,
+                duration_s=0.0,
+                heat_source_j=0.0,
+                heat_heater_j=0.0,
+                heat_surface_j=0.0,
+                heat_edges_j=0.0,
+            )
+        )
+        is None
+    )
 
 
 def test_over_limit_compares_with_material_limit(simulation_config: SimulationConfig) -> None:

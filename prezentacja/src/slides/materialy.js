@@ -51,7 +51,11 @@ export default {
       const hottest = valueAt(video, data, 'max_temperature_c');
       PLATES.forEach((plate, i) => {
         strokeFrame(ctx, plate, { color: line, alpha: state.show });
-        drawText(ctx, `${Math.round(hottest[i])} °C`, [CENTERS[i], 692], { size: 64, color: yellow, alpha: state.temperature });
+        drawText(ctx, `${Math.round(hottest[i])} °C`, [CENTERS[i], 692], {
+          size: 64,
+          color: yellow,
+          alpha: state.temperature,
+        });
       });
     });
     return [

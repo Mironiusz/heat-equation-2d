@@ -187,4 +187,12 @@ class PowerBalance:
 
     def values(self) -> tuple[float, ...]:
         """Moce w kolejności `BalanceCurve`."""
-        return (self.supplied_w, self.source_w, self.heater_w, self.lost_w, self.surface_w, self.edges_w, self.energy_rate_w)
+        return (
+            self.supplied_w,
+            self.source_w,
+            self.heater_w,
+            self.lost_w,
+            self.surface_w,
+            self.edges_w,
+            self.energy_rate_w,
+        )

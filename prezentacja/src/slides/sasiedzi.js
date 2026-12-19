@@ -23,9 +23,21 @@ export default {
     heading(TITLE),
     ...XS.map((x, i) => formula(`u${i + 1}`, `u_${i + 1}`, { x, y: FLOOR + 62, size: 54 })),
     lettering('srednia', '{k-space:średnia sąsiadów}', { x: 856, y: heightOf(MEAN) + 48, size: 38, anchor: 'start' }),
-    formula('roznica', String.raw`\class{k-accent}{\frac{\partial u_2}{\partial t}} \;\sim\; \class{k-space}{\frac{u_1 + u_3}{2} - u_2}`, FORMULA),
-    formula('iloraz', String.raw`\class{k-accent}{\frac{\partial u_2}{\partial t}} = \alpha \, \class{k-space}{\frac{u_1 - 2 u_2 + u_3}{\Delta x^2}}`, FORMULA),
-    formula('pochodna', String.raw`\class{k-accent}{\frac{\partial u}{\partial t}} = \alpha \, \class{k-space}{\frac{\partial^2 u}{\partial x^2}}`, FORMULA),
+    formula(
+      'roznica',
+      String.raw`\class{k-accent}{\frac{\partial u_2}{\partial t}} \;\sim\; \class{k-space}{\frac{u_1 + u_3}{2} - u_2}`,
+      FORMULA,
+    ),
+    formula(
+      'iloraz',
+      String.raw`\class{k-accent}{\frac{\partial u_2}{\partial t}} = \alpha \, \class{k-space}{\frac{u_1 - 2 u_2 + u_3}{\Delta x^2}}`,
+      FORMULA,
+    ),
+    formula(
+      'pochodna',
+      String.raw`\class{k-accent}{\frac{\partial u}{\partial t}} = \alpha \, \class{k-space}{\frac{\partial^2 u}{\partial x^2}}`,
+      FORMULA,
+    ),
   )}`,
   notes: `
     <ul>
@@ -57,7 +69,12 @@ export default {
 
     function paintMeanLine(ctx) {
       const half = ((XS[2] - XS[0]) / 2) * state.mean;
-      strokePath(ctx, [meanLineAt(XS[1] - half), meanLineAt(XS[1] + half)], { color: blue, width: 3, dash: [10, 12], alpha: state.mean });
+      strokePath(ctx, [meanLineAt(XS[1] - half), meanLineAt(XS[1] + half)], {
+        color: blue,
+        width: 3,
+        dash: [10, 12],
+        alpha: state.mean,
+      });
     }
 
     /** Słupki wyrastają po kolei od lewej, a środkowy ma wysokość, którą zmieniają kroki slajdu. */
@@ -73,7 +90,12 @@ export default {
     /** Strzałka od środkowego punktu w stronę średniej. Przy samej średniej znika. */
     function paintPull(ctx) {
       const [from, gap] = [heightOf(state.middle), heightOf(MEAN) - heightOf(state.middle)];
-      if (Math.abs(gap) > 44) drawArrow(ctx, [756, from + Math.sign(gap) * 8], [756, from + gap * 0.82 * state.arrow], { color: yellow, width: 8, alpha: state.arrow });
+      if (Math.abs(gap) > 44)
+        drawArrow(ctx, [756, from + Math.sign(gap) * 8], [756, from + gap * 0.82 * state.arrow], {
+          color: yellow,
+          width: 8,
+          alpha: state.arrow,
+        });
     }
 
     paintLayer(section, (ctx) => {

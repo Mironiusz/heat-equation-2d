@@ -60,7 +60,8 @@ function compile(gl, type, source) {
   const shader = gl.createShader(type);
   gl.shaderSource(shader, source);
   gl.compileShader(shader);
-  if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) throw new Error(`Błąd shadera powierzchni: ${gl.getShaderInfoLog(shader)}`);
+  if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS))
+    throw new Error(`Błąd shadera powierzchni: ${gl.getShaderInfoLog(shader)}`);
   return shader;
 }
 
@@ -91,7 +92,10 @@ function createRenderer() {
   gl.linkProgram(program);
   gl.useProgram(program);
   gl.enable(gl.DEPTH_TEST);
-  const palettes = { inferno: createPalette(gl, inferno, (v) => v), diverging: createPalette(gl, diverging, (v) => 2 * v - 1) };
+  const palettes = {
+    inferno: createPalette(gl, inferno, (v) => v),
+    diverging: createPalette(gl, diverging, (v) => 2 * v - 1),
+  };
   return {
     canvas,
     gl,
@@ -133,7 +137,14 @@ function shapeOf(field, n) {
     for (let j = 0; j < n; j++) {
       const k = i * n + j;
       const [left, right, up, down] = [j ? k - 1 : k, j < n - 1 ? k + 1 : k, i ? k - n : k, i < n - 1 ? k + n : k];
-      shape.set([field[k], ((field[right] - field[left]) * (n - 1)) / (right - left), ((field[down] - field[up]) * (n - 1)) / ((down - up) / n)], 3 * k);
+      shape.set(
+        [
+          field[k],
+          ((field[right] - field[left]) * (n - 1)) / (right - left),
+          ((field[down] - field[up]) * (n - 1)) / ((down - up) / n),
+        ],
+        3 * k,
+      );
     }
   }
   return shape;
@@ -146,7 +157,10 @@ function shapeOf(field, n) {
  */
 export function createProjection({ cx, cy, size, lift, yaw, pitch }) {
   const [cosYaw, sinYaw, cosPitch, sinPitch] = [Math.cos(yaw), Math.sin(yaw), Math.cos(pitch), Math.sin(pitch)];
-  return (x, y, z = 0) => [cx + size * (x * cosYaw - y * sinYaw), cy + size * (x * sinYaw + y * cosYaw) * sinPitch - lift * z * cosPitch];
+  return (x, y, z = 0) => [
+    cx + size * (x * cosYaw - y * sinYaw),
+    cy + size * (x * sinYaw + y * cosYaw) * sinPitch - lift * z * cosPitch,
+  ];
 }
 
 /**
@@ -154,7 +168,13 @@ export function createProjection({ cx, cy, size, lift, yaw, pitch }) {
  * to granice skali kolorów, `mesh` to jasność linii siatki, `meshLines` to liczba oczek tej siatki, a `shade`
  * to siła cieniowania (0 daje czyste kolory mapy ciepła).
  */
-export function drawSurface(ctx, field, n, view, { low = 0, high = 1, palette = 'inferno', alpha = 1, mesh = 0.2, meshLines = 14, shade = 1 } = {}) {
+export function drawSurface(
+  ctx,
+  field,
+  n,
+  view,
+  { low = 0, high = 1, palette = 'inferno', alpha = 1, mesh = 0.2, meshLines = 14, shade = 1 } = {},
+) {
   renderer ??= createRenderer();
   const { canvas, gl, palettes, shape, at, place, shapeAt } = renderer;
   const grid = gridMesh(renderer, n);
@@ -173,7 +193,16 @@ export function drawSurface(ctx, field, n, view, { low = 0, high = 1, palette = 
   gl.uniform2f(at('center'), view.cx, view.cy);
   gl.uniform2f(at('slide'), WIDTH, HEIGHT);
   gl.uniform2f(at('range'), low, high);
-  for (const [name, value] of Object.entries({ size: view.size, lift: view.lift, yaw: view.yaw, pitch: view.pitch, mesh, meshLines, shade })) gl.uniform1f(at(name), value);
+  for (const [name, value] of Object.entries({
+    size: view.size,
+    lift: view.lift,
+    yaw: view.yaw,
+    pitch: view.pitch,
+    mesh,
+    meshLines,
+    shade,
+  }))
+    gl.uniform1f(at(name), value);
   gl.drawElements(gl.TRIANGLES, grid.count, gl.UNSIGNED_SHORT, 0);
   ctx.save();
   ctx.globalAlpha *= alpha;

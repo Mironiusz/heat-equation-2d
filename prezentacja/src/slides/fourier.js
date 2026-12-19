@@ -37,7 +37,11 @@ export default {
   summary: 'metalowy pręt i prawo Fouriera',
   html: `${layer()}${stage(
     heading(TITLE),
-    formula('prawo', String.raw`\class{k-space}{q} = - k \, \class{k-space}{\frac{\partial u}{\partial x}}`, { x: 1190, y: 250, size: 80 }),
+    formula('prawo', String.raw`\class{k-space}{q} = - k \, \class{k-space}{\frac{\partial u}{\partial x}}`, {
+      x: 1190,
+      y: 250,
+      size: 80,
+    }),
     ...LEGEND.flatMap(({ name, symbol, text, y }) => [
       formula(`znak-${name}`, symbol, { x: 1010, y, size: 46, anchor: 'start' }),
       lettering(`opis-${name}`, text, { x: 1060, y, size: 40, anchor: 'start', tone: 'k-dim' }),
@@ -94,7 +98,12 @@ export default {
       for (let i = 0; i < GRAINS; i++) {
         const x = (i / GRAINS + seconds * 0.045) % 1;
         const y = ROD_TOP + ROD_HEIGHT * (0.16 + 0.68 * ((i * 0.618) % 1));
-        drawDot(ctx, [LEFT + WIDTH_PX * x, y], { color: white, radius: 3.5, glow: 0, alpha: state.flow * Math.min(1, -slope(x) / 2) });
+        drawDot(ctx, [LEFT + WIDTH_PX * x, y], {
+          color: white,
+          radius: 3.5,
+          glow: 0,
+          alpha: state.flow * Math.min(1, -slope(x) / 2),
+        });
       }
     }
 
@@ -108,7 +117,10 @@ export default {
       ];
       strokePath(ctx, tangent, { color: blue, width: 5, alpha: state.tangent });
       drawDot(ctx, [x, y], { color: yellow, alpha: state.tangent });
-      drawArrow(ctx, [x, ARROW_Y], [x - slope(state.at) * ARROW_PER_SLOPE * state.tangent, ARROW_Y], { color: blue, width: 9 });
+      drawArrow(ctx, [x, ARROW_Y], [x - slope(state.at) * ARROW_PER_SLOPE * state.tangent, ARROW_Y], {
+        color: blue,
+        width: 9,
+      });
     }
 
     paintLayer(section, (ctx, seconds) => {
@@ -125,7 +137,9 @@ export default {
       (tl) => {
         write(tl, glyphs(section, 'prawo'));
         tl.to(state, { flow: 1, tangent: 1, duration: 0.8 }, '<0.6');
-        LEGEND.forEach(({ name }) => appear(tl, [ink(section, `znak-${name}`), ink(section, `opis-${name}`)], { at: '<0.4' }));
+        LEGEND.forEach(({ name }) =>
+          appear(tl, [ink(section, `znak-${name}`), ink(section, `opis-${name}`)], { at: '<0.4' }),
+        );
       },
       (tl) => {
         tl.to(state, { at: STEEPEST, duration: 2, ease: 'power2.inOut' });

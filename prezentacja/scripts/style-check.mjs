@@ -77,7 +77,9 @@ function checkFile(path) {
   });
 }
 
-const problems = textFiles(root).flatMap((path) => checkFile(path).map((p) => `${relative(root, path)}:${p.line}: ${p.rule}`));
+const problems = textFiles(root).flatMap((path) =>
+  checkFile(path).map((p) => `${relative(root, path)}:${p.line}: ${p.rule}`),
+);
 if (problems.length) {
   console.error(problems.join('\n'));
   console.error(`\nKontrola stylu: ${problems.length} naruszeń.`);

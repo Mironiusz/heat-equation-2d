@@ -24,7 +24,9 @@ def resolve_ffmpeg() -> Path:
     root = Path(os.environ["LOCALAPPDATA"]) if sys.platform == "win32" else Path.home() / ".cache"
     found = sorted((root / "ms-playwright").glob("ffmpeg-*/ffmpeg-*"))
     if not found:
-        raise FileNotFoundError(f"Brak ffmpega w {root / 'ms-playwright'}. Zainstaluj go: cd prezentacja && npx playwright install ffmpeg")
+        raise FileNotFoundError(
+            f"Brak ffmpega w {root / 'ms-playwright'}. Zainstaluj go: cd prezentacja && npx playwright install ffmpeg"
+        )
     return found[-1]
 
 
@@ -35,8 +37,27 @@ class FilmWriter:
         """Uruchamia ffmpeg, który czyta klatki JPEG ze standardowego wejścia. `bitrate` to górna granica, np. `4M`."""
         self._path = path
         source = ["-f", "image2pipe", "-c:v", "mjpeg", "-framerate", str(FRAMES_PER_SECOND), "-i", "pipe:0"]
-        codec = ["-c:v", "libvpx", "-crf", "8", "-b:v", bitrate, "-g", str(FRAMES_PER_SECOND), "-quality", "good", "-cpu-used", "1", "-threads", "8", "-pix_fmt", "yuv420p"]
-        self._process = subprocess.Popen([str(resolve_ffmpeg()), "-y", "-loglevel", "error", *source, *codec, str(path)], stdin=subprocess.PIPE)
+        codec = [
+            "-c:v",
+            "libvpx",
+            "-crf",
+            "8",
+            "-b:v",
+            bitrate,
+            "-g",
+            str(FRAMES_PER_SECOND),
+            "-quality",
+            "good",
+            "-cpu-used",
+            "1",
+            "-threads",
+            "8",
+            "-pix_fmt",
+            "yuv420p",
+        ]
+        self._process = subprocess.Popen(
+            [str(resolve_ffmpeg()), "-y", "-loglevel", "error", *source, *codec, str(path)], stdin=subprocess.PIPE
+        )
 
     def __enter__(self) -> Self:
         """Zwraca siebie, żeby blok `with` mógł dopisywać klatki."""
@@ -51,7 +72,9 @@ class FilmWriter:
             raise RuntimeError("ffmpeg nie ma otwartego wejścia")
         self._process.stdin.write(bytes(buffer.data().data()))
 
-    def __exit__(self, kind: type[BaseException] | None, error: BaseException | None, trace: TracebackType | None) -> None:
+    def __exit__(
+        self, kind: type[BaseException] | None, error: BaseException | None, trace: TracebackType | None
+    ) -> None:
         """Domyka wejście, czeka na ffmpeg i zgłasza `RuntimeError`, gdy kodowanie się nie udało."""
         if self._process.stdin is not None:
             self._process.stdin.close()

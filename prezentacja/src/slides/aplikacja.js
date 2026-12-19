@@ -14,7 +14,12 @@ export default {
   summary: 'całe okno aplikacji i grzanie płytki myszą',
   html: `${film(source, { ...FRAME, fromStep: 1 })}${layer()}${stage(
     heading(TITLE),
-    row('technologie', ['Python, NumPy i SciPy', 'Okno: PySide6 i pyqtgraph'], { xs: [510, 1090], y: 866, size: 36, tone: 'k-dim' }),
+    row('technologie', ['Python, NumPy i SciPy', 'Okno: PySide6 i pyqtgraph'], {
+      xs: [510, 1090],
+      y: 866,
+      size: 36,
+      tone: 'k-dim',
+    }),
   )}`,
   notes: `
     <ul>

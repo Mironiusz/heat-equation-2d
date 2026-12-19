@@ -57,7 +57,11 @@ class ApplicationRecorder:
 
     def grab(self) -> QImage:
         """Zwraca zrzut okna w rozmiarze `FILM_SIZE`."""
-        return self.window.grab().toImage().scaled(*FILM_SIZE, Qt.AspectRatioMode.IgnoreAspectRatio, Qt.TransformationMode.SmoothTransformation)
+        return (
+            self.window.grab()
+            .toImage()
+            .scaled(*FILM_SIZE, Qt.AspectRatioMode.IgnoreAspectRatio, Qt.TransformationMode.SmoothTransformation)
+        )
 
     def move_mouse(self, x_m: float, y_m: float) -> None:
         """Przesuwa kursor nad punkt płytki podany w metrach."""
@@ -81,4 +85,14 @@ class ApplicationRecorder:
         scene = plot.getPlotItem().vb.mapViewToScene(QPointF(x_m * CENTIMETERS.scale, y_m * CENTIMETERS.scale))
         position = QPointF(plot.mapFromScene(scene))
         viewport = plot.viewport()
-        QApplication.sendEvent(viewport, QMouseEvent(kind, position, QPointF(viewport.mapToGlobal(position)), button, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier))
+        QApplication.sendEvent(
+            viewport,
+            QMouseEvent(
+                kind,
+                position,
+                QPointF(viewport.mapToGlobal(position)),
+                button,
+                Qt.MouseButton.LeftButton,
+                Qt.KeyboardModifier.NoModifier,
+            ),
+        )

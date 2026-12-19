@@ -10,7 +10,16 @@ from collections.abc import Mapping
 from enum import StrEnum
 from pathlib import Path
 
-from heat2d.model import HeaterSettings, LimitKind, Material, PlateSettings, ScenarioSettings, SimulationConfig, SourcedValue, SourceSettings
+from heat2d.model import (
+    HeaterSettings,
+    LimitKind,
+    Material,
+    PlateSettings,
+    ScenarioSettings,
+    SimulationConfig,
+    SourcedValue,
+    SourceSettings,
+)
 from heat2d.physics import fit_source_to_plate, max_heat_transfer
 from heat2d.settings import (
     AMBIENT_TEMPERATURE_RANGE,
@@ -39,7 +48,15 @@ _ABSOLUTE_ZERO_C = -273.15
 _TOP_KEYS = frozenset({"materials", "scenarios", "heater"})
 _HEATER_KEYS = frozenset({"power_w", "radius_mm"})
 _MATERIAL_KEYS = frozenset(
-    {"name", "limit_kind", "density_kg_m3", "specific_heat_j_kgk", "conductivity_w_mk", "conductivity_through_w_mk", "temperature_limit_c"},
+    {
+        "name",
+        "limit_kind",
+        "density_kg_m3",
+        "specific_heat_j_kgk",
+        "conductivity_w_mk",
+        "conductivity_through_w_mk",
+        "temperature_limit_c",
+    },
 )
 _SOURCED_KEYS = frozenset({"value", "source"})
 _ACADEMIC_KEYS = frozenset({"grid_nodes", "time_step", "tempo"})
@@ -57,7 +74,17 @@ _PLATE_KEYS = frozenset(
         "tempo_s",
     },
 )
-_SOURCE_KEYS = frozenset({"source_power_w", "source_profile", "source_size_cm", "source_center_x_cm", "source_center_y_cm", "cycle_on_s", "cycle_off_s"})
+_SOURCE_KEYS = frozenset(
+    {
+        "source_power_w",
+        "source_profile",
+        "source_size_cm",
+        "source_center_x_cm",
+        "source_center_y_cm",
+        "cycle_on_s",
+        "cycle_off_s",
+    }
+)
 _SOURCE_SCENARIOS = frozenset({ScenarioKind.HEATED_ELEMENT})
 
 
@@ -109,7 +136,9 @@ def _require_exact_keys(table: Mapping[str, object], prefix: str, expected: froz
         raise SimulationConfigError(_join(prefix, missing[0]), None, "wymagany klucz")
     unknown = sorted(table.keys() - expected)
     if unknown:
-        raise SimulationConfigError(_join(prefix, unknown[0]), table[unknown[0]], f"nieznany klucz, dozwolone: {', '.join(sorted(expected))}")
+        raise SimulationConfigError(
+            _join(prefix, unknown[0]), table[unknown[0]], f"nieznany klucz, dozwolone: {', '.join(sorted(expected))}"
+        )
 
 
 def _require_table(table: Mapping[str, object], key: str, prefix: str) -> Mapping[str, object]:
@@ -133,11 +162,15 @@ def _read_number(table: Mapping[str, object], key: str, prefix: str) -> float:
     return float(value)
 
 
-def _read_in_range(table: Mapping[str, object], key: str, prefix: str, bounds: SliderRange, factor: float = 1.0, unit: str = "") -> float:
+def _read_in_range(
+    table: Mapping[str, object], key: str, prefix: str, bounds: SliderRange, factor: float = 1.0, unit: str = ""
+) -> float:
     """Zwraca liczbę przeliczoną na SI (`wartość * factor`), sprawdzając, że leży w zakresie `bounds` podanym w SI."""
     value = _read_number(table, key, prefix) * factor
     if not bounds.low <= value <= bounds.high:
-        raise SimulationConfigError(_join(prefix, key), table[key], f"wartość w zakresie {_format_bounds(bounds, factor, unit)}")
+        raise SimulationConfigError(
+            _join(prefix, key), table[key], f"wartość w zakresie {_format_bounds(bounds, factor, unit)}"
+        )
     return value
 
 
@@ -190,7 +223,9 @@ def _build_material(key: str, table: Mapping[str, object]) -> Material:
     )
 
 
-def _build_scenarios(table: Mapping[str, object], materials: Mapping[str, Material]) -> dict[ScenarioKind, ScenarioSettings]:
+def _build_scenarios(
+    table: Mapping[str, object], materials: Mapping[str, Material]
+) -> dict[ScenarioKind, ScenarioSettings]:
     """Buduje ustawienia startowe czterech scenariuszy, każdy musi wystąpić dokładnie raz."""
     _require_exact_keys(table, "scenarios", frozenset(kind.value for kind in ScenarioKind))
     scenarios: dict[ScenarioKind, ScenarioSettings] = {}
@@ -209,7 +244,11 @@ def _read_grid_nodes(table: Mapping[str, object], prefix: str, kind: ScenarioKin
     if isinstance(value, bool) or not isinstance(value, int):
         raise SimulationConfigError(_join(prefix, "grid_nodes"), value, "liczba całkowita")
     if not GRID_NODES_MIN[kind] <= value <= GRID_NODES_LIMIT_DEFAULT:
-        raise SimulationConfigError(_join(prefix, "grid_nodes"), value, f"wartość w zakresie [{GRID_NODES_MIN[kind]}, {GRID_NODES_LIMIT_DEFAULT}]")
+        raise SimulationConfigError(
+            _join(prefix, "grid_nodes"),
+            value,
+            f"wartość w zakresie [{GRID_NODES_MIN[kind]}, {GRID_NODES_LIMIT_DEFAULT}]",
+        )
     return value
 
 
@@ -228,7 +267,9 @@ def _build_academic(table: Mapping[str, object]) -> ScenarioSettings:
     )
 
 
-def _build_si_scenario(kind: ScenarioKind, table: Mapping[str, object], materials: Mapping[str, Material]) -> ScenarioSettings:
+def _build_si_scenario(
+    kind: ScenarioKind, table: Mapping[str, object], materials: Mapping[str, Material]
+) -> ScenarioSettings:
     """Buduje scenariusz SI z płytką, a w elemencie z grzaniem także ze źródłem."""
     prefix = f"scenarios.{kind.value}"
     has_source = kind in _SOURCE_SCENARIOS
@@ -248,7 +289,9 @@ def _build_plate(table: Mapping[str, object], prefix: str, materials: Mapping[st
     """Buduje płytkę, a współczynnik przejmowania ciepła sprawdza z granicą Biota dla jej materiału i grubości."""
     material_key = _read_text(table, "material", prefix)
     if material_key not in materials:
-        raise SimulationConfigError(_join(prefix, "material"), material_key, f"materiał z sekcji materials: {', '.join(materials)}")
+        raise SimulationConfigError(
+            _join(prefix, "material"), material_key, f"materiał z sekcji materials: {', '.join(materials)}"
+        )
     thickness = _read_in_range(table, "thickness_mm", prefix, THICKNESS_RANGE, _MM, "mm")
     heat_transfer_max = max_heat_transfer(materials[material_key], thickness)
     heat_transfer_bounds = SliderRange(HEAT_TRANSFER_RANGE.low, heat_transfer_max, HEAT_TRANSFER_RANGE.log_scale)
@@ -257,9 +300,15 @@ def _build_plate(table: Mapping[str, object], prefix: str, materials: Mapping[st
         width_m=_read_in_range(table, "plate_width_cm", prefix, PLATE_SIZE_RANGE, _CM, "cm"),
         height_m=_read_in_range(table, "plate_height_cm", prefix, PLATE_SIZE_RANGE, _CM, "cm"),
         thickness_m=thickness,
-        initial_temperature_c=_read_in_range(table, "initial_temperature_c", prefix, INITIAL_TEMPERATURE_RANGE, unit="C"),
-        ambient_temperature_c=_read_in_range(table, "ambient_temperature_c", prefix, AMBIENT_TEMPERATURE_RANGE, unit="C"),
-        heat_transfer_w_m2k=_read_in_range(table, "heat_transfer_w_m2k", prefix, heat_transfer_bounds, unit="W/(m^2 K), góra z liczby Biota"),
+        initial_temperature_c=_read_in_range(
+            table, "initial_temperature_c", prefix, INITIAL_TEMPERATURE_RANGE, unit="C"
+        ),
+        ambient_temperature_c=_read_in_range(
+            table, "ambient_temperature_c", prefix, AMBIENT_TEMPERATURE_RANGE, unit="C"
+        ),
+        heat_transfer_w_m2k=_read_in_range(
+            table, "heat_transfer_w_m2k", prefix, heat_transfer_bounds, unit="W/(m^2 K), góra z liczby Biota"
+        ),
     )
 
 

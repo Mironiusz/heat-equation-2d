@@ -85,7 +85,9 @@ def build_grid(width_m: float, height_m: float, grid_nodes: int, dirichlet: bool
     nodes_x, nodes_y = (grid_nodes, short_nodes) if width_m >= height_m else (short_nodes, grid_nodes)
     x_m = np.linspace(0.0, width_m, nodes_x)
     y_m = np.linspace(0.0, height_m, nodes_y)
-    return Grid(x_m=x_m, y_m=y_m, weights_x=trapezoid_weights(x_m), weights_y=trapezoid_weights(y_m), dirichlet=dirichlet)
+    return Grid(
+        x_m=x_m, y_m=y_m, weights_x=trapezoid_weights(x_m), weights_y=trapezoid_weights(y_m), dirichlet=dirichlet
+    )
 
 
 def trapezoid_weights(coordinates: np.ndarray) -> np.ndarray:
@@ -172,7 +174,12 @@ def probe_points(grid: Grid, scenario: ScenarioSettings) -> tuple[ProbePoint, ..
     plate = scenario.plate
     if plate is None:
         return ()
-    targets = [(label, fraction_x * plate.width_m, fraction_y * plate.height_m) for label, fraction_x, fraction_y in PROBE_LAYOUT]
+    targets = [
+        (label, fraction_x * plate.width_m, fraction_y * plate.height_m)
+        for label, fraction_x, fraction_y in PROBE_LAYOUT
+    ]
     if scenario.source is not None:
         targets.append((SOURCE_PROBE_LABEL, scenario.source.center_x_m, scenario.source.center_y_m))
-    return tuple(ProbePoint(label, _nearest_node(grid.x_m, x_m), _nearest_node(grid.y_m, y_m)) for label, x_m, y_m in targets)
+    return tuple(
+        ProbePoint(label, _nearest_node(grid.x_m, x_m), _nearest_node(grid.y_m, y_m)) for label, x_m, y_m in targets
+    )

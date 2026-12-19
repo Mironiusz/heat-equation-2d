@@ -33,11 +33,20 @@ def test_real_config_has_five_sourced_materials_and_four_scenarios(simulation_co
     """Prawdziwy plik ma pięć materiałów, każdą wartość ze źródłem, i cztery scenariusze."""
     assert set(simulation_config.materials) == {"carbon_steel", "stainless_304", "aluminum", "copper", "fr4"}
     for material in simulation_config.materials.values():
-        for sourced in (material.density, material.specific_heat, material.conductivity, material.conductivity_through, material.temperature_limit_c):
+        for sourced in (
+            material.density,
+            material.specific_heat,
+            material.conductivity,
+            material.conductivity_through,
+            material.temperature_limit_c,
+        ):
             assert sourced.source.strip()
     assert set(simulation_config.scenarios) == set(ScenarioKind)
     assert simulation_config.materials["fr4"].limit_kind == LimitKind.GLASS_TRANSITION
-    assert simulation_config.materials["fr4"].conductivity_through.value < simulation_config.materials["fr4"].conductivity.value
+    assert (
+        simulation_config.materials["fr4"].conductivity_through.value
+        < simulation_config.materials["fr4"].conductivity.value
+    )
 
 
 def test_real_config_converts_units_to_si(simulation_config: SimulationConfig) -> None:
@@ -95,7 +104,9 @@ def test_unknown_scenario_is_reported(tmp_path: Path, config_text: str) -> None:
 
 def test_wrong_type_is_reported(tmp_path: Path, config_text: str) -> None:
     """Ułamkowa liczba węzłów jest błędem typu."""
-    text = _replace_once(config_text, "grid_nodes = 200\ntime_step_s = 0.1\n", "grid_nodes = 200.5\ntime_step_s = 0.1\n")
+    text = _replace_once(
+        config_text, "grid_nodes = 200\ntime_step_s = 0.1\n", "grid_nodes = 200.5\ntime_step_s = 0.1\n"
+    )
     error = _load_error(tmp_path, text)
     assert error.field_path == "scenarios.cooling.grid_nodes"
     assert error.value == 200.5
@@ -110,7 +121,10 @@ def test_wrong_enum_value_is_reported(tmp_path: Path, config_text: str) -> None:
 
 def test_negative_conductivity_is_reported_with_field_and_value(tmp_path: Path, config_text: str) -> None:
     """Ujemna przewodność daje komunikat z nazwą pola i wartością (kryterium 2)."""
-    error = _load_error(tmp_path, _replace_once(config_text, "conductivity_w_mk = { value = 237.0", "conductivity_w_mk = { value = -237.0"))
+    error = _load_error(
+        tmp_path,
+        _replace_once(config_text, "conductivity_w_mk = { value = 237.0", "conductivity_w_mk = { value = -237.0"),
+    )
     assert error.field_path == "materials.aluminum.conductivity_w_mk.value"
     assert error.value == -237.0
     assert str(error).startswith("materials.aluminum.conductivity_w_mk.value = -237.0: ")
@@ -119,13 +133,17 @@ def test_negative_conductivity_is_reported_with_field_and_value(tmp_path: Path, 
 def test_empty_source_is_reported(tmp_path: Path, config_text: str) -> None:
     """Wartość materiałowa bez źródła jest błędem."""
     old = 'conductivity_through_w_mk = { value = 237.0, source = "Równe conductivity_w_mk, materiał izotropowy" }'
-    error = _load_error(tmp_path, _replace_once(config_text, old, 'conductivity_through_w_mk = { value = 237.0, source = " " }'))
+    error = _load_error(
+        tmp_path, _replace_once(config_text, old, 'conductivity_through_w_mk = { value = 237.0, source = " " }')
+    )
     assert error.field_path == "materials.aluminum.conductivity_through_w_mk.source"
 
 
 def test_value_out_of_range_is_reported(tmp_path: Path, config_text: str) -> None:
     """Wartość startowa spoza zakresu suwaka jest błędem z zakresem w jednostkach pliku."""
-    error = _load_error(tmp_path, _replace_once(config_text, "initial_temperature_c = 200.0", "initial_temperature_c = 900.0"))
+    error = _load_error(
+        tmp_path, _replace_once(config_text, "initial_temperature_c = 200.0", "initial_temperature_c = 900.0")
+    )
     assert error.field_path == "scenarios.cooling.initial_temperature_c"
     assert error.value == 900.0
     assert "[-20, 500] C" in error.expected

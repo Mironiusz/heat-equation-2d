@@ -42,13 +42,17 @@ function inspectInk(minPx) {
   const problems = [];
   for (const el of section.querySelectorAll('.ink')) {
     if (Number(getComputedStyle(el).opacity) === 0) continue;
-    const visible = [...el.querySelectorAll('.glyph')].filter((g) => Number(getComputedStyle(g).opacity) > 0 && Number(getComputedStyle(g).fillOpacity) > 0);
+    const visible = [...el.querySelectorAll('.glyph')].filter(
+      (g) => Number(getComputedStyle(g).opacity) > 0 && Number(getComputedStyle(g).fillOpacity) > 0,
+    );
     if (!visible.length) continue;
     const name = el.dataset.ink;
     const r = el.getBoundingClientRect();
-    if (r.left < bounds.left || r.right > bounds.right || r.top < bounds.top || r.bottom > bounds.bottom) problems.push(`${name}: wychodzi poza slajd`);
+    if (r.left < bounds.left || r.right > bounds.right || r.top < bounds.top || r.bottom > bounds.bottom)
+      problems.push(`${name}: wychodzi poza slajd`);
     if (r.right > corner.left && r.bottom > corner.top) problems.push(`${name}: zachodzi na numer slajdu`);
-    for (const text of el.querySelectorAll('text')) if (Number(text.getAttribute('font-size')) < minPx) problems.push(`${name}: napis mniejszy niż ${minPx} px`);
+    for (const text of el.querySelectorAll('text'))
+      if (Number(text.getAttribute('font-size')) < minPx) problems.push(`${name}: napis mniejszy niż ${minPx} px`);
   }
   return problems;
 }
@@ -58,12 +62,19 @@ function inspectWeight() {
   const filmsDir = resolve(root, 'src/filmy');
   const films = readdirSync(filmsDir).filter((name) => name.endsWith('.webm'));
   const weights = [
-    ['filmy w src/filmy', films.reduce((sum, name) => sum + statSync(resolve(filmsDir, name)).size, 0), MAX_FILMS_BYTES],
+    [
+      'filmy w src/filmy',
+      films.reduce((sum, name) => sum + statSync(resolve(filmsDir, name)).size, 0),
+      MAX_FILMS_BYTES,
+    ],
     ['dist/index.html', statSync(resolve(root, 'dist/index.html')).size, MAX_DECK_BYTES],
   ];
   const inMegabytes = (bytes) => `${(bytes / 1e6).toFixed(1)} MB`;
-  for (const [name, bytes, limit] of weights) console.log(`Waga: ${name} ${inMegabytes(bytes)} z ${inMegabytes(limit)}`);
-  return weights.filter(([, bytes, limit]) => bytes > limit).map(([name, bytes, limit]) => `${name}: ${inMegabytes(bytes)}, a limit to ${inMegabytes(limit)}`);
+  for (const [name, bytes, limit] of weights)
+    console.log(`Waga: ${name} ${inMegabytes(bytes)} z ${inMegabytes(limit)}`);
+  return weights
+    .filter(([, bytes, limit]) => bytes > limit)
+    .map(([name, bytes, limit]) => `${name}: ${inMegabytes(bytes)}, a limit to ${inMegabytes(limit)}`);
 }
 
 await rm(outDir, { recursive: true, force: true });
@@ -73,23 +84,37 @@ const browser = await launchBrowser(inFirefox ? 'firefox' : 'chromium');
 const errors = inspectWeight();
 const page = await openDeck(browser, errors);
 
-const { slides, totalTime } = await page.evaluate(() => ({ slides: window.__deck.slides, totalTime: window.__deck.totalTime }));
+const { slides, totalTime } = await page.evaluate(() => ({
+  slides: window.__deck.slides,
+  totalTime: window.__deck.totalTime,
+}));
 const content = readContent();
 const chosen = slides.filter(({ id }) => only.has(id));
 errors.push(...(only.size ? compareSlides(chosen, content) : compareContent(slides, content)));
-for (const { id, summary } of slides) if (!summary) errors.push(`${id}: brak pola summary (zapowiedź w notatkach poprzedniego slajdu)`);
-for (const id of only) if (!slides.some((slide) => slide.id === id)) errors.push(`${id}: nie ma takiego slajdu w prezentacji`);
+for (const { id, summary } of slides)
+  if (!summary) errors.push(`${id}: brak pola summary (zapowiedź w notatkach poprzedniego slajdu)`);
+for (const id of only)
+  if (!slides.some((slide) => slide.id === id)) errors.push(`${id}: nie ma takiego slajdu w prezentacji`);
 console.log(`Plan czasu: ${clock(totalTime)}, slajdów: ${slides.length}`);
 
-const stops = slides.flatMap((slide, h) => (only.size && !only.has(slide.id) ? [] : Array.from({ length: slide.steps + 1 }, (_, step) => ({ h, id: slide.id, step }))));
+const stops = slides.flatMap((slide, h) =>
+  only.size && !only.has(slide.id)
+    ? []
+    : Array.from({ length: slide.steps + 1 }, (_, step) => ({ h, id: slide.id, step })),
+);
 for (const stop of stops) {
   await goToStep(page, stop.h, stop.step);
-  stop.shot = await page.screenshot({ path: resolve(outDir, `${String(stop.h + 1).padStart(2, '0')}-${stop.id}-krok${stop.step}.png`) });
-  errors.push(...(await page.evaluate(inspectInk, MIN_TEXT_PX)).map((problem) => `${stop.id}, krok ${stop.step}: ${problem}`));
+  stop.shot = await page.screenshot({
+    path: resolve(outDir, `${String(stop.h + 1).padStart(2, '0')}-${stop.id}-krok${stop.step}.png`),
+  });
+  errors.push(
+    ...(await page.evaluate(inspectInk, MIN_TEXT_PX)).map((problem) => `${stop.id}, krok ${stop.step}: ${problem}`),
+  );
 }
 for (const stop of stops.toReversed()) {
   await goToStep(page, stop.h, stop.step);
-  if (!stop.shot.equals(await page.screenshot())) errors.push(`${stop.id}, krok ${stop.step}: inny obraz przy powrocie niż w drodze do przodu`);
+  if (!stop.shot.equals(await page.screenshot()))
+    errors.push(`${stop.id}, krok ${stop.step}: inny obraz przy powrocie niż w drodze do przodu`);
 }
 
 await browser.close();

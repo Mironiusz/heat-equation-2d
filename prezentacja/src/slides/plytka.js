@@ -63,7 +63,8 @@ export default {
 
     function paintPlate(ctx) {
       const metal = ctx.createLinearGradient(LEFT, 0, RIGHT, 0);
-      for (let i = 0; i <= 32; i++) metal.addColorStop(i / 32, `rgb(${inferno(temperature(LEFT + ((RIGHT - LEFT) * i) / 32)).join(' ')})`);
+      for (let i = 0; i <= 32; i++)
+        metal.addColorStop(i / 32, `rgb(${inferno(temperature(LEFT + ((RIGHT - LEFT) * i) / 32)).join(' ')})`);
       ctx.save();
       ctx.globalAlpha = state.show;
       ctx.fillStyle = metal;
@@ -77,7 +78,12 @@ export default {
       for (const side of [-1, 1]) {
         CONDUCTION_SPOTS.forEach((from, i) => {
           const start = CENTER + side * from;
-          drawArrow(ctx, [start, MIDDLE], [start + side * (104 - 18 * i) * state.conduction * pulse(seconds, i), MIDDLE], { color: blue, width: 9 });
+          drawArrow(
+            ctx,
+            [start, MIDDLE],
+            [start + side * (104 - 18 * i) * state.conduction * pulse(seconds, i), MIDDLE],
+            { color: blue, width: 9 },
+          );
         });
       }
     }
@@ -87,14 +93,25 @@ export default {
       LOSS_SPOTS.forEach((x, i) => {
         const length = (26 + 110 * temperature(x)) * state.loss * pulse(seconds, i * 1.7);
         const underHeater = Math.abs(x - CENTER) < HEATER_REACH;
-        drawArrow(ctx, [x, TOP - 12], [x, TOP - 12 - length], { color: teal, width: 6, alpha: underHeater ? 1 - state.heater : 1 });
+        drawArrow(ctx, [x, TOP - 12], [x, TOP - 12 - length], {
+          color: teal,
+          width: 6,
+          alpha: underHeater ? 1 - state.heater : 1,
+        });
         drawArrow(ctx, [x, BOTTOM + 12], [x, BOTTOM + 12 + length], { color: teal, width: 6 });
       });
     }
 
     function paintHeater(ctx, seconds) {
       const reach = (TOP - 16 - HEATER_TOP) * state.heater;
-      HEATER_SPOTS.forEach((x, i) => drawArrow(ctx, [CENTER + x, HEATER_TOP], [CENTER + x, HEATER_TOP + reach * (0.94 + 0.05 * pulse(seconds, i * 2))], { color: gold, width: 11 }));
+      HEATER_SPOTS.forEach((x, i) =>
+        drawArrow(
+          ctx,
+          [CENTER + x, HEATER_TOP],
+          [CENTER + x, HEATER_TOP + reach * (0.94 + 0.05 * pulse(seconds, i * 2))],
+          { color: gold, width: 11 },
+        ),
+      );
     }
 
     paintLayer(section, (ctx, seconds) => {

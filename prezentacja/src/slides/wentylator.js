@@ -69,7 +69,10 @@ export default {
         write(tl, glyphs(section, 'tytul'), { at: 0.3 });
         tl.to(state, { show: 1, duration: 0.6 }, 0.4);
         write(tl, glyphs(section, 'h'), { at: 0.6, duration: 0.6 });
-        write(tl, [...glyphs(section, 'naglowek-czas'), ...glyphs(section, 'naglowek-temperatura')], { at: 0.8, duration: 1 });
+        write(tl, [...glyphs(section, 'naglowek-czas'), ...glyphs(section, 'naglowek-temperatura')], {
+          at: 0.8,
+          duration: 1,
+        });
       },
       (tl) => {
         const start = tl.duration();

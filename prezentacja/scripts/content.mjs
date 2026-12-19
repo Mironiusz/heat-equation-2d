@@ -22,7 +22,10 @@ function parseSlide(lines) {
   const [, number, title, minutes, seconds] = heading;
   const id = lines.map((line) => /^`id: ([\w-]+)`$/.exec(line)?.[1]).find(Boolean);
   const [start, end] = [lines.indexOf(SPEECH_START), lines.indexOf(SPEECH_END)];
-  if (!id || start < 0 || end < start) throw new Error(`TRESC.md, slajd ${number}: brak linii z id, sekcji "Treść do powiedzenia" albo linii ${SPEECH_END} po niej`);
+  if (!id || start < 0 || end < start)
+    throw new Error(
+      `TRESC.md, slajd ${number}: brak linii z id, sekcji "Treść do powiedzenia" albo linii ${SPEECH_END} po niej`,
+    );
   const notes = joinSpaces(lines.slice(start + 1, end).join(' '));
   return { id, title, seconds: Number(minutes) * 60 + Number(seconds), notes, clicks: countClicks(notes) };
 }
@@ -51,7 +54,8 @@ export function compareSlides(slides, content) {
     if (slide.title !== entry.title) problems.push(`tytuł: ${describeDifference(slide.title ?? '', entry.title)}`);
     if (slide.timing !== entry.seconds) problems.push(`czas: jest ${slide.timing} s, a w TRESC.md ${entry.seconds} s`);
     if (notes !== entry.notes) problems.push(`notatki: ${describeDifference(notes, entry.notes)}`);
-    if (slide.steps !== entry.clicks) problems.push(`kroki: jest ${slide.steps}, a w TRESC.md ${entry.clicks} x [klik]`);
+    if (slide.steps !== entry.clicks)
+      problems.push(`kroki: jest ${slide.steps}, a w TRESC.md ${entry.clicks} x [klik]`);
     return problems.map((problem) => `${slide.id}, ${problem}`);
   });
 }
@@ -60,9 +64,13 @@ export function compareSlides(slides, content) {
 export function compareContent(slides, content) {
   const [built, planned] = [slides, content].map((list) => list.map(({ id }) => id));
   const missing = planned.filter((id) => !built.includes(id));
-  const problems = [...missing.map((id) => `${id}: jest w TRESC.md, a nie ma go w prezentacji`), ...compareSlides(slides, content)];
+  const problems = [
+    ...missing.map((id) => `${id}: jest w TRESC.md, a nie ma go w prezentacji`),
+    ...compareSlides(slides, content),
+  ];
   const expected = planned.filter((id) => built.includes(id));
   const actual = built.filter((id) => planned.includes(id));
-  if (expected.join() !== actual.join()) problems.push(`kolejność: jest ${actual.join(', ')}, a w TRESC.md ${expected.join(', ')}`);
+  if (expected.join() !== actual.join())
+    problems.push(`kolejność: jest ${actual.join(', ')}, a w TRESC.md ${expected.join(', ')}`);
   return problems;
 }

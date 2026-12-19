@@ -40,7 +40,9 @@ export default {
     const yellow = token('--accent');
     const video = section.querySelector('video.film');
     const state = { show: 0 };
-    paintLayer(section, (ctx) => paintClock(ctx, clock(Math.floor(valueAt(video, data, 'time_s'))), { color: yellow, alpha: state.show }));
+    paintLayer(section, (ctx) =>
+      paintClock(ctx, clock(Math.floor(valueAt(video, data, 'time_s'))), { color: yellow, alpha: state.show }),
+    );
     return [
       (tl) => {
         write(tl, glyphs(section, 'tytul'), { at: 0.3 });

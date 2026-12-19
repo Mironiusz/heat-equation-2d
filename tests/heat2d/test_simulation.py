@@ -96,7 +96,13 @@ def test_source_is_pulled_inside_smaller_plate(simulation_config: SimulationConf
     source = session.settings.source
     assert source is not None
     assert source.center_x_m == pytest.approx(0.03)
-    session.apply_changes({SettingKey.SOURCE_PROFILE: SourceProfile.CONSTANT.value, SettingKey.CYCLE_ON: 30.0, SettingKey.SOURCE_POWER: 2.0})
+    session.apply_changes(
+        {
+            SettingKey.SOURCE_PROFILE: SourceProfile.CONSTANT.value,
+            SettingKey.CYCLE_ON: 30.0,
+            SettingKey.SOURCE_POWER: 2.0,
+        }
+    )
     source = session.settings.source
     assert source is not None
     assert (source.profile, source.cycle_on_s, source.power_w) == (SourceProfile.CONSTANT, 30.0, 2.0)
@@ -267,6 +273,8 @@ def test_auto_color_range_follows_frame_and_widens_uniform_field() -> None:
         (False, ScenarioKind.COOLING, ScenarioKind.HEATING_PLATE, True),
     ],
 )
-def test_heater_mode_transitions(previous: bool, old_kind: ScenarioKind | None, new_kind: ScenarioKind, expected: bool) -> None:
+def test_heater_mode_transitions(
+    previous: bool, old_kind: ScenarioKind | None, new_kind: ScenarioKind, expected: bool
+) -> None:
     """Wejście do płytki do grzania włącza nagrzewnicę, wyjście wyłącza, akademicki zawsze wyłącza, reszta zachowuje stan."""
     assert next_heater_mode(previous, old_kind, new_kind) is expected

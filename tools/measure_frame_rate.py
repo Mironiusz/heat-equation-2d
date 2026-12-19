@@ -33,7 +33,13 @@ def measure_frame_rate(grid_nodes: int, warmup_s: float = 2.0, measure_s: float 
     window.controls.set_grid_limit_full(True)
     for curve in BalanceCurve:
         window.controls.set_balance_curve_checked(curve, True)
-    window.queue_changes({SettingKey.SCENARIO: str(_MEASURED_SCENARIO), SettingKey.GRID_NODES: float(grid_nodes), SettingKey.TEMPO: time_step})
+    window.queue_changes(
+        {
+            SettingKey.SCENARIO: str(_MEASURED_SCENARIO),
+            SettingKey.GRID_NODES: float(grid_nodes),
+            SettingKey.TEMPO: time_step,
+        }
+    )
     window.controls.set_playing(True)
     window.showMaximized()
     _wait(warmup_s)

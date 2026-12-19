@@ -67,7 +67,12 @@ class PanelName(StrEnum):
     BALANCE = "balance"
 
 
-_PANEL_LABELS = {PanelName.MAP: "Mapa ciepła", PanelName.SURFACE: "Powierzchnia 3D", PanelName.PLOT: "Wykres w czasie", PanelName.BALANCE: "Bilans mocy"}
+_PANEL_LABELS = {
+    PanelName.MAP: "Mapa ciepła",
+    PanelName.SURFACE: "Powierzchnia 3D",
+    PanelName.PLOT: "Wykres w czasie",
+    PanelName.BALANCE: "Bilans mocy",
+}
 
 
 class _ValueSlider(QWidget):
@@ -254,7 +259,9 @@ class ControlPanel(QWidget):
 
     def _grid_range(self, kind: ScenarioKind, grid_limit_full: bool) -> SliderRange:
         """Zakres suwaka siatki: od minimum scenariusza do limitu 200 albo pełnego."""
-        return SliderRange(GRID_NODES_MIN[kind], GRID_NODES_FULL_LIMIT if grid_limit_full else GRID_NODES_LIMIT_DEFAULT, False)
+        return SliderRange(
+            GRID_NODES_MIN[kind], GRID_NODES_FULL_LIMIT if grid_limit_full else GRID_NODES_LIMIT_DEFAULT, False
+        )
 
     def _sync_slider(self, key: SettingKey, bounds: SliderRange, value: float, unit: str | None = None) -> None:
         """Ustawia zakres, wartość i opcjonalnie jednostkę jednego suwaka."""
@@ -273,18 +280,24 @@ class ControlPanel(QWidget):
         self._sync_slider(SettingKey.INITIAL_TEMPERATURE, INITIAL_TEMPERATURE_RANGE, plate.initial_temperature_c)
         self._sync_slider(SettingKey.AMBIENT_TEMPERATURE, AMBIENT_TEMPERATURE_RANGE, plate.ambient_temperature_c)
         material = session.materials[plate.material_key]
-        heat_transfer_bounds = SliderRange(HEAT_TRANSFER_RANGE.low, max_heat_transfer(material, plate.thickness_m), False)
+        heat_transfer_bounds = SliderRange(
+            HEAT_TRANSFER_RANGE.low, max_heat_transfer(material, plate.thickness_m), False
+        )
         self._sync_slider(SettingKey.HEAT_TRANSFER, heat_transfer_bounds, plate.heat_transfer_w_m2k)
 
     def _sync_source(self, plate: PlateSettings, source: SourceSettings) -> None:
         """Pokazuje ustawienia źródła z zakresem boku i środka ograniczonym do płytki."""
         self._profile_combo.setCurrentIndex(self._profile_combo.findData(str(source.profile)))
         self._sync_slider(SettingKey.SOURCE_POWER, SOURCE_POWER_RANGE, source.power_w)
-        size_bounds = SliderRange(SOURCE_SIZE_RANGE.low, min(SOURCE_SIZE_RANGE.high, plate.width_m, plate.height_m), False)
+        size_bounds = SliderRange(
+            SOURCE_SIZE_RANGE.low, min(SOURCE_SIZE_RANGE.high, plate.width_m, plate.height_m), False
+        )
         self._sync_slider(SettingKey.SOURCE_SIZE, size_bounds, source.size_m)
         half = source.size_m / 2
         self._sync_slider(SettingKey.SOURCE_CENTER_X, SliderRange(half, plate.width_m - half, False), source.center_x_m)
-        self._sync_slider(SettingKey.SOURCE_CENTER_Y, SliderRange(half, plate.height_m - half, False), source.center_y_m)
+        self._sync_slider(
+            SettingKey.SOURCE_CENTER_Y, SliderRange(half, plate.height_m - half, False), source.center_y_m
+        )
         self._sync_slider(SettingKey.CYCLE_ON, CYCLE_RANGE, source.cycle_on_s)
         self._sync_slider(SettingKey.CYCLE_OFF, CYCLE_RANGE, source.cycle_off_s)
 
@@ -405,7 +418,9 @@ class ControlPanel(QWidget):
             check.toggled.connect(lambda visible, panel=name: self.panel_visibility_changed.emit(panel.value, visible))
             form.addRow(check)
         color_combo = self._build_combo(_COLOR_MODE_LABELS.items())
-        color_combo.currentIndexChanged.connect(lambda _index: self.color_mode_changed.emit(ColorScaleMode(str(color_combo.currentData()))))
+        color_combo.currentIndexChanged.connect(
+            lambda _index: self.color_mode_changed.emit(ColorScaleMode(str(color_combo.currentData())))
+        )
         form.addRow("Skala kolorów", color_combo)
         return group
 

@@ -21,13 +21,21 @@ export default {
     heading(TITLE),
     formula('os-x', 'x', { x: CENTER_X + STEP * REACH + 42, y: CENTER_Y + 12, size: 52, tone: 'k-space' }),
     formula('os-y', 'y', { x: CENTER_X, y: CENTER_Y - STEP * REACH - 28, size: 52, tone: 'k-space' }),
-    formula('jeden', String.raw`\class{k-accent}{\frac{\partial u}{\partial t}} = \alpha \, \class{k-space}{\frac{\partial^2 u}{\partial x^2}}`, FORMULA),
+    formula(
+      'jeden',
+      String.raw`\class{k-accent}{\frac{\partial u}{\partial t}} = \alpha \, \class{k-space}{\frac{\partial^2 u}{\partial x^2}}`,
+      FORMULA,
+    ),
     formula(
       'dwa',
       String.raw`\class{k-accent}{\frac{\partial u}{\partial t}} = \alpha \, \Big( \class{k-space}{\frac{\partial^2 u}{\partial x^2}} + \class{k-space}{\frac{\partial^2 u}{\partial y^2}} \Big)`,
       FORMULA,
     ),
-    formula('laplasjan', String.raw`\class{k-accent}{\frac{\partial u}{\partial t}} = \alpha \, \class{k-space}{\nabla^2 u}`, { ...FORMULA, size: 84 }),
+    formula(
+      'laplasjan',
+      String.raw`\class{k-accent}{\frac{\partial u}{\partial t}} = \alpha \, \class{k-space}{\nabla^2 u}`,
+      { ...FORMULA, size: 84 },
+    ),
   )}`,
   notes: `
     <ul>
@@ -55,7 +63,9 @@ export default {
       const [left, top] = pointAt(-REACH, -REACH);
       const side = 2 * REACH * STEP;
       drawGrid(ctx, { x: left, y: top, w: side, h: side, step: STEP, color: line, alpha: state.show });
-      for (const row of OFFSETS) for (const column of OFFSETS) drawDot(ctx, pointAt(column, row), { color: white, radius: 8, glow: 0, alpha: 0.55 * state.show });
+      for (const row of OFFSETS)
+        for (const column of OFFSETS)
+          drawDot(ctx, pointAt(column, row), { color: white, radius: 8, glow: 0, alpha: 0.55 * state.show });
       paintNeighbours(ctx, 1, 0, state.alongX);
       paintNeighbours(ctx, 0, 1, state.alongY);
       drawDot(ctx, pointAt(0, 0), { color: yellow, radius: 19, glow: 2.6, alpha: state.middle });

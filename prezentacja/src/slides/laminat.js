@@ -60,7 +60,8 @@ export default {
     const [yellow, red, line] = ['--accent', '--red', '--line'].map(token);
     const [laminateVideo, recordVideo] = section.querySelectorAll('video.film');
     const state = { show: 0, record: 0 };
-    const writeFact = (tl, name, at) => write(tl, [...glyphs(section, `opis-${name}`), ...glyphs(section, `liczba-${name}`)], { at, duration: 0.9 });
+    const writeFact = (tl, name, at) =>
+      write(tl, [...glyphs(section, `opis-${name}`), ...glyphs(section, `liczba-${name}`)], { at, duration: 0.9 });
 
     paintLayer(section, (ctx) => {
       ctx.globalAlpha = state.show;

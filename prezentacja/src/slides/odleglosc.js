@@ -23,7 +23,12 @@ export default {
   html: `${film(source, { ...MAP_AND_PLOT, fromStep: 1 })}${layer()}${stage(
     heading(TITLE),
     clockCaption(),
-    row('naglowek', ['Odległość od grzanej krawędzi', 'Najcieplej po'], { xs: COLUMNS, y: 670, size: 34, tone: 'k-dim' }),
+    row('naglowek', ['Odległość od grzanej krawędzi', 'Najcieplej po'], {
+      xs: COLUMNS,
+      y: 670,
+      size: 34,
+      tone: 'k-dim',
+    }),
     ...ROWS.map(({ name, cells }, i) => row(name, cells, { xs: COLUMNS, y: 735 + 64 * i, size: 50 })),
     row('wniosek', ['2 razy dalej', '4 razy dłużej'], { xs: COLUMNS, y: 868, size: 46, tone: 'k-accent' }),
   )}`,
@@ -45,7 +50,9 @@ export default {
     const yellow = token('--accent');
     const video = section.querySelector('video.film');
     const state = { show: 0 };
-    paintLayer(section, (ctx) => paintClock(ctx, `${Math.floor(valueAt(video, data, 'time_s'))} s`, { color: yellow, alpha: state.show }));
+    paintLayer(section, (ctx) =>
+      paintClock(ctx, `${Math.floor(valueAt(video, data, 'time_s'))} s`, { color: yellow, alpha: state.show }),
+    );
     return [
       (tl) => {
         write(tl, glyphs(section, 'tytul'), { at: 0.3 });

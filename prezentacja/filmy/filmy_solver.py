@@ -41,7 +41,9 @@ def iterate_frames(session: SimulationSession, heaters: Iterable[HeaterInput]) -
         yield session.advance_frame(heater)
 
 
-def build_heat_image(field: np.ndarray, color_range: ColorRange, width: int, height: int, brightness: float = 1.0) -> QImage:
+def build_heat_image(
+    field: np.ndarray, color_range: ColorRange, width: int, height: int, brightness: float = 1.0
+) -> QImage:
     """Maluje pole temperatury kolormapą aplikacji w obrazie `width x height`. `brightness` poniżej 1 przyciemnia klatkę."""
     level = (field.T[::-1] - color_range.low) / (color_range.high - color_range.low)
     colors = _LOOKUP[(np.clip(level, 0.0, 1.0) * brightness * (_COLOR_LEVELS - 1)).astype(int)].astype(np.uint8)

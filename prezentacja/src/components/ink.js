@@ -27,7 +27,8 @@ const FRAME_GAP_EM = 0.14;
 /** Ramka wokół znaków wzoru w kolorze `tone`, jako osobny element o nazwie `name`. */
 function frameAround(name, glyphs, tone, toSlide, size) {
   const boxes = glyphs.filter((g) => g.tone.split(' ').includes(tone)).map((g) => g.box);
-  if (!boxes.length) throw new Error(`We wzorze nie ma fragmentu w klasie ${tone}, więc ramka ${name} nie ma czego otoczyć`);
+  if (!boxes.length)
+    throw new Error(`We wzorze nie ma fragmentu w klasie ${tone}, więc ramka ${name} nie ma czego otoczyć`);
   const edge = (pick, i) => pick(...boxes.map((box) => box[i]));
   const [left, top] = toSlide(edge(Math.min, 0) - FRAME_GAP_EM, edge(Math.max, 3) + FRAME_GAP_EM);
   const [right, bottom] = toSlide(edge(Math.max, 2) + FRAME_GAP_EM, edge(Math.min, 1) - FRAME_GAP_EM);
@@ -68,7 +69,9 @@ function tonedRuns(line) {
 
 /** Jedna linia napisu jako element `<text>`, w którym każdy znak to osobny `.glyph`. */
 function textLine(line, { x, y, size, anchor }) {
-  const letters = tonedRuns(line).flatMap((run) => [...run.text].map((ch) => `<tspan class="glyph ${run.tone}" data-dash="${size * LETTER_OUTLINE_EM}">${ch}</tspan>`));
+  const letters = tonedRuns(line).flatMap((run) =>
+    [...run.text].map((ch) => `<tspan class="glyph ${run.tone}" data-dash="${size * LETTER_OUTLINE_EM}">${ch}</tspan>`),
+  );
   return `<text x="${x}" y="${y}" font-size="${size}" text-anchor="${anchor}" style="--outline: ${size * LETTER_OUTLINE_EM}px">${letters.join('')}</text>`;
 }
 
@@ -90,7 +93,9 @@ export function row(name, cells, { xs, y, size = 44, tone = '', anchor = 'middle
 
 /** Znaki wzoru albo napisu `name`, a z `tone` tylko te w danym kolorze. */
 export function glyphs(section, name, tone) {
-  const found = [...section.querySelectorAll(`[data-ink="${name}"] .glyph`)].filter((el) => !tone || el.classList.contains(tone));
+  const found = [...section.querySelectorAll(`[data-ink="${name}"] .glyph`)].filter(
+    (el) => !tone || el.classList.contains(tone),
+  );
   if (!found.length) throw new Error(`Na slajdzie ${section.id} nie ma znaków: ${name} ${tone ?? ''}`);
   return found;
 }
@@ -108,8 +113,18 @@ export function write(tl, targets, { at, duration = 1.4 } = {}) {
   const stagger = { amount: Math.max(0.01, duration - outline) };
   const pen = gsap.timeline();
   pen.fromTo(targets, { strokeOpacity: 0 }, { strokeOpacity: 1, duration: 0.05, stagger }, 0);
-  pen.fromTo(targets, { strokeDashoffset: (_, el) => Number(el.dataset.dash) }, { strokeDashoffset: 0, duration: outline, stagger, ease: 'power1.inOut' }, 0);
-  pen.fromTo(targets, { fillOpacity: 0 }, { fillOpacity: 1, duration: outline, stagger, ease: 'power1.in' }, outline * 0.5);
+  pen.fromTo(
+    targets,
+    { strokeDashoffset: (_, el) => Number(el.dataset.dash) },
+    { strokeDashoffset: 0, duration: outline, stagger, ease: 'power1.inOut' },
+    0,
+  );
+  pen.fromTo(
+    targets,
+    { fillOpacity: 0 },
+    { fillOpacity: 1, duration: outline, stagger, ease: 'power1.in' },
+    outline * 0.5,
+  );
   pen.to(targets, { strokeOpacity: 0, duration: outline * 0.5, stagger }, outline);
   return tl.add(pen, at);
 }
@@ -150,5 +165,10 @@ export function morph(tl, section, from, to, { at, duration = 1.2 } = {}) {
 
 /** Obrysowuje ramkę wzoru (opcja `frame`) od początku do końca. Do tej chwili ramki nie widać. */
 export function trace(tl, target, { at, duration = 0.9 } = {}) {
-  return tl.fromTo(target, { strokeDashoffset: 1, opacity: 0 }, { strokeDashoffset: 0, opacity: 1, duration, ease: 'power2.inOut' }, at);
+  return tl.fromTo(
+    target,
+    { strokeDashoffset: 1, opacity: 0 },
+    { strokeDashoffset: 0, opacity: 1, duration, ease: 'power2.inOut' },
+    at,
+  );
 }

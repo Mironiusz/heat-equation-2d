@@ -47,6 +47,8 @@ def compose_panels(places: Sequence[PanelPlace], width: int, height: int) -> QIm
         shot = place.panel.grab().toImage()
         shot.setDevicePixelRatio(1.0)
         x, y, w, h = place.crop
-        painter.drawImage(QRectF(place.target), shot, QRectF(x * shot.width(), y * shot.height(), w * shot.width(), h * shot.height()))
+        painter.drawImage(
+            QRectF(place.target), shot, QRectF(x * shot.width(), y * shot.height(), w * shot.width(), h * shot.height())
+        )
     painter.end()
     return canvas

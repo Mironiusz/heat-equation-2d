@@ -12,7 +12,15 @@ from PySide6.QtWidgets import QApplication, QLabel, QMainWindow, QMessageBox, QS
 from heat2d.config_file import SimulationConfigError, load_config
 from heat2d.gui.controls import ControlPanel, PanelName
 from heat2d.gui.export import ExportError, save_png
-from heat2d.gui.panels import CENTIMETERS, DIMENSIONLESS, HeatMapPanel, PowerBalancePanel, SurfacePanel, TimePlotMode, TimePlotPanel
+from heat2d.gui.panels import (
+    CENTIMETERS,
+    DIMENSIONLESS,
+    HeatMapPanel,
+    PowerBalancePanel,
+    SurfacePanel,
+    TimePlotMode,
+    TimePlotPanel,
+)
 from heat2d.model import FrameResult, SimulationConfig
 from heat2d.settings import DEFAULT_CONFIG_PATH, FRAME_INTERVAL_MS, OUTPUT_DIR, ColorScaleMode, SettingKey
 from heat2d.simulation import SimulationSession, auto_color_range
@@ -228,10 +236,16 @@ class MainWindow(QMainWindow):
     def _render_frame(self) -> None:
         """Stosuje zmiany, liczy klatkę albo odświeża stan w pauzie, rysuje widoczne panele i pasek stanu."""
         self._apply_pending()
-        frame = self._session.advance_frame(self._heat_map.heater_input()) if self._playing else self._session.current_frame()
+        frame = (
+            self._session.advance_frame(self._heat_map.heater_input())
+            if self._playing
+            else self._session.current_frame()
+        )
         if frame.generation != self._generation:
             self._reset_panels(frame)
-        color_range = frame.fixed_color_range if self._color_mode == ColorScaleMode.FIXED else auto_color_range(frame.field)
+        color_range = (
+            frame.fixed_color_range if self._color_mode == ColorScaleMode.FIXED else auto_color_range(frame.field)
+        )
         grid = self._session.grid
         if self._heat_map.isVisible():
             self._heat_map.update_field(frame.field, color_range, grid)
@@ -285,4 +299,6 @@ class MainWindow(QMainWindow):
         self._warning_label.setVisible(frame.over_limit)
         if frame.over_limit and material is not None:
             limit = material.temperature_limit_c.value
-            self._warning_label.setText(f"UWAGA: T max powyżej temperatury granicznej ({material.limit_kind.value} {limit:.0f} C, {material.name})")
+            self._warning_label.setText(
+                f"UWAGA: T max powyżej temperatury granicznej ({material.limit_kind.value} {limit:.0f} C, {material.name})"
+            )

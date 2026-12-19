@@ -12,7 +12,15 @@ from heat2d.settings import ScenarioKind, SourceProfile
 
 def _source(size_m: float, center_x_m: float, center_y_m: float) -> SourceSettings:
     """Źródło o stałej mocy z podanym bokiem i środkiem."""
-    return SourceSettings(power_w=5.0, profile=SourceProfile.CONSTANT, size_m=size_m, center_x_m=center_x_m, center_y_m=center_y_m, cycle_on_s=60.0, cycle_off_s=60.0)
+    return SourceSettings(
+        power_w=5.0,
+        profile=SourceProfile.CONSTANT,
+        size_m=size_m,
+        center_x_m=center_x_m,
+        center_y_m=center_y_m,
+        cycle_on_s=60.0,
+        cycle_off_s=60.0,
+    )
 
 
 def test_grid_gives_long_side_the_requested_nodes_and_nearly_square_cells() -> None:

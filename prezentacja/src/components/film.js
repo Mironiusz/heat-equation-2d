@@ -28,7 +28,11 @@ function metadataOf(video) {
   if (video.readyState >= HTMLMediaElement.HAVE_METADATA) return Promise.resolve();
   return new Promise((resolve, reject) => {
     video.addEventListener('loadedmetadata', resolve, { once: true });
-    video.addEventListener('error', () => reject(new Error(`Nie udało się wczytać filmu na slajdzie ${video.closest('section').id}`)), { once: true });
+    video.addEventListener(
+      'error',
+      () => reject(new Error(`Nie udało się wczytać filmu na slajdzie ${video.closest('section').id}`)),
+      { once: true },
+    );
   });
 }
 
@@ -51,7 +55,9 @@ function freeze(video, time) {
   video.pause();
   return new Promise((resolve, reject) => {
     video.addEventListener('seeked', resolve, { once: true });
-    video.addEventListener('error', () => reject(new Error(`Nie udało się przewinąć filmu na ${time} s`)), { once: true });
+    video.addEventListener('error', () => reject(new Error(`Nie udało się przewinąć filmu na ${time} s`)), {
+      once: true,
+    });
     video.currentTime = time;
   });
 }

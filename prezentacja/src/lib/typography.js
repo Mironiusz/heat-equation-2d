@@ -27,7 +27,12 @@ const STRAIGHT_QUOTE = /"/g;
 
 /** Tekst z polską typografią. */
 export function typesetText(text) {
-  return text.replace(SPACED_HYPHEN, ` ${EN_DASH} `).replace(WORD_HYPHEN, `-${WORD_JOINER}`).replace(ORPHAN, `$1${NBSP}`).replace(OPENING_QUOTE, QUOTE_OPEN).replace(STRAIGHT_QUOTE, QUOTE_CLOSE);
+  return text
+    .replace(SPACED_HYPHEN, ` ${EN_DASH} `)
+    .replace(WORD_HYPHEN, `-${WORD_JOINER}`)
+    .replace(ORPHAN, `$1${NBSP}`)
+    .replace(OPENING_QUOTE, QUOTE_OPEN)
+    .replace(STRAIGHT_QUOTE, QUOTE_CLOSE);
 }
 
 /** Poprawia typografię tekstu HTML w `root`. Napisy SVG z `ink.js` przechodzą przez `typesetText` już przy składaniu. */

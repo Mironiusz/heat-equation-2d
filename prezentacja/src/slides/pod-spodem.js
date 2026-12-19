@@ -18,7 +18,9 @@ const [LEFT, RIGHT] = [210, 950].map((x) => ({ x, y: 245, w: SIDE, h: SIDE }));
 const NAMES = { y: 745, size: 46 };
 
 const plate = createPlate(NODES);
-const start = plate.decompose(sampleField(NODES, (x, y) => (Math.abs(x - 0.5) < 0.2 && Math.abs(y - 0.5) < 0.2 ? 0.85 : 0.1)));
+const start = plate.decompose(
+  sampleField(NODES, (x, y) => (Math.abs(x - 0.5) < 0.2 && Math.abs(y - 0.5) < 0.2 ? 0.85 : 0.1)),
+);
 
 /** Przez ile każda z metod mnoży drganie w jednym kroku. */
 const simpleLoop = (mu) => 1 - RATIO * mu;
@@ -41,7 +43,11 @@ export default {
     formula('kod', STENCIL, { x: 800, y: 185, size: 46 }),
     lettering('nazwa-petla', 'Prosta pętla', { x: LEFT.x + SIDE / 2, ...NAMES }),
     lettering('nazwa-program', 'Nasz program', { x: RIGHT.x + SIDE / 2, ...NAMES }),
-    lettering('metoda', 'Metoda Cranka-Nicolsona:\n{k-accent:stabilna przy każdym kroku}', { x: 460, y: 390, size: 48 }),
+    lettering('metoda', 'Metoda Cranka-Nicolsona:\n{k-accent:stabilna przy każdym kroku}', {
+      x: 460,
+      y: 390,
+      size: 48,
+    }),
     lettering('czas', 'Siatka 700 x 700:\n{k-accent:około 4 ms na krok}', { x: 460, y: 555, size: 48 }),
   )}`,
   notes: `

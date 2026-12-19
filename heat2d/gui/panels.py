@@ -17,7 +17,14 @@ from PySide6.QtWidgets import QGraphicsEllipseItem, QLabel, QStackedWidget, QVBo
 from heat2d.grid import Grid
 from heat2d.model import ColorRange, FrameResult, HeaterInput, PowerBalance
 from heat2d.physics import power_balance
-from heat2d.settings import BALANCE_CURVE_LABELS, BALANCE_CURVES_AT_START, COLORMAP_NAME, SURFACE_HEIGHT_RATIO, SURFACE_MAX_NODES, BalanceCurve
+from heat2d.settings import (
+    BALANCE_CURVE_LABELS,
+    BALANCE_CURVES_AT_START,
+    COLORMAP_NAME,
+    SURFACE_HEIGHT_RATIO,
+    SURFACE_MAX_NODES,
+    BalanceCurve,
+)
 
 _HEATER_PEN = QPen(QColor(0, 220, 255), 0)
 _HEATER_ACTIVE_BRUSH = QBrush(QColor(0, 220, 255, 70))
@@ -64,7 +71,9 @@ def _join_readout(parts: Iterable[str]) -> str:
     Etykieta zawija się, żeby nie rozpychać panelu w dolnym pasie. Twarde spacje nie pozwalają oddzielić nazwy, liczby
     i jednostki, a łącznik bez szerokości po ukośniku nie pozwala złamać nazwy `dE/dt`.
     """
-    return _READOUT_SEPARATOR.join(part.replace(" ", _NO_BREAK_SPACE).replace("/", "/" + _WORD_JOINER) for part in parts)
+    return _READOUT_SEPARATOR.join(
+        part.replace(" ", _NO_BREAK_SPACE).replace("/", "/" + _WORD_JOINER) for part in parts
+    )
 
 
 def _colormap() -> pg.ColorMap:
@@ -178,7 +187,11 @@ class HeatMapPanel(QWidget):
         elif event.button() == Qt.MouseButton.LeftButton and event_type == QEvent.Type.MouseButtonRelease:
             self._pressed = False
         self._refresh_circle()
-        return event_type in (QEvent.Type.MouseButtonPress, QEvent.Type.MouseButtonRelease, QEvent.Type.MouseButtonDblClick)
+        return event_type in (
+            QEvent.Type.MouseButtonPress,
+            QEvent.Type.MouseButtonRelease,
+            QEvent.Type.MouseButtonDblClick,
+        )
 
     def _refresh_circle(self) -> None:
         """Ustawia koło nagrzewnicy pod kursorem, widoczne tylko w trybie nagrzewnicy, wypełnione w trakcie grzania."""
@@ -314,7 +327,10 @@ class TimePlotPanel(QWidget):
         self._plot_item.setRange(xRange=(0.0, 1.0), yRange=(0.0, 1.0), padding=0.0, disableAutoRange=False)
         self._plot_item.setLabel("bottom", f"t [{time_unit}]")
         self._plot_item.setLabel("left", "błąd [-]" if mode == TimePlotMode.ERROR else "T [C]")
-        self._curves = [self._plot_item.plot(pen=pg.mkPen(pg.intColor(index, hues=max(len(labels), 3)), width=2), name=label) for index, label in enumerate(labels)]
+        self._curves = [
+            self._plot_item.plot(pen=pg.mkPen(pg.intColor(index, hues=max(len(labels), 3)), width=2), name=label)
+            for index, label in enumerate(labels)
+        ]
         self._buffer = _SeriesBuffer(len(labels))
         self._last_time = None
         self._readout.setText("")
@@ -353,7 +369,9 @@ class TimePlotPanel(QWidget):
         """Tekst nad wykresem z bieżącymi wartościami krzywych."""
         if self._mode == TimePlotMode.ERROR:
             return _join_readout((f"błąd max = {values[0]:.3e}", f"błąd RMS = {values[1]:.3e}"))
-        return _join_readout(f"{curve.name()}: {value:.2f} C" for curve, value in zip(self._curves, values, strict=True))
+        return _join_readout(
+            f"{curve.name()}: {value:.2f} C" for curve, value in zip(self._curves, values, strict=True)
+        )
 
 
 class _StaticLegendSample(pg.ItemSample):

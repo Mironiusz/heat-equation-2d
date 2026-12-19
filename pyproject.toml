@@ -27,7 +27,7 @@ dev = [
 include = ["heat2d*"]
 
 [tool.ruff]
-line-length = 200
+line-length = 120
 target-version = "py313"
 
 [tool.ruff.lint]
@@ -43,6 +43,7 @@ extend-ignore-names = ["eventFilter"]
 known-first-party = ["heat2d"]
 
 [tool.ruff.format]
+exclude = ["plans/**"]
 quote-style = "double"
 skip-magic-trailing-comma = false
 

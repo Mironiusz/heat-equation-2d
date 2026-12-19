@@ -8,7 +8,14 @@ import pytest
 
 from heat2d.grid import build_grid
 from heat2d.model import ErrorNorms, FrameResult, HeaterInput, PowerBalance, SimulationConfig
-from heat2d.physics import academic_coefficients, error_norms, exact_academic_field, heat_loss_w, plate_coefficients, power_balance
+from heat2d.physics import (
+    academic_coefficients,
+    error_norms,
+    exact_academic_field,
+    heat_loss_w,
+    plate_coefficients,
+    power_balance,
+)
 from heat2d.settings import ScenarioKind, SettingKey, SourceProfile
 from heat2d.simulation import SimulationSession
 from heat2d.solver import build_crank_nicolson_solver
@@ -78,7 +85,9 @@ def test_academic_error_decreases_with_second_order() -> None:
 def test_energy_balance_holds_with_active_heater(simulation_config: SimulationConfig, kind: ScenarioKind) -> None:
     """Po 200 krokach z aktywną nagrzewnicą zmiana energii płytki równa się ciepłu dostarczonemu minus oddanemu (kryterium 6)."""
     session = SimulationSession(simulation_config)
-    session.apply_changes({SettingKey.SCENARIO: kind.value, SettingKey.GRID_NODES: 60.0, SettingKey.TIME_STEP: 0.5, SettingKey.TEMPO: 5.0})
+    session.apply_changes(
+        {SettingKey.SCENARIO: kind.value, SettingKey.GRID_NODES: 60.0, SettingKey.TIME_STEP: 0.5, SettingKey.TEMPO: 5.0}
+    )
     session.set_heater_mode(True)
     plate = session.settings.plate
     assert plate is not None
@@ -127,10 +136,14 @@ def test_element_reaches_power_balance_at_constant_power(simulation_config: Simu
 def test_copper_evens_out_temperature_faster_than_steel_without_time_reset(simulation_config: SimulationConfig) -> None:
     """Przełączenie stali na miedź nie zeruje czasu, a rozrzut po 300 s jest co najmniej dwa razy mniejszy niż na stali (kryterium 4)."""
     steel = SimulationSession(simulation_config)
-    steel.apply_changes({SettingKey.SCENARIO: ScenarioKind.COOLING.value, SettingKey.GRID_NODES: 50.0, SettingKey.TEMPO: 10.0})
+    steel.apply_changes(
+        {SettingKey.SCENARIO: ScenarioKind.COOLING.value, SettingKey.GRID_NODES: 50.0, SettingKey.TEMPO: 10.0}
+    )
     steel_spread = _spread(_run_until(steel, 300.0))
     copper = SimulationSession(simulation_config)
-    copper.apply_changes({SettingKey.SCENARIO: ScenarioKind.COOLING.value, SettingKey.GRID_NODES: 50.0, SettingKey.TEMPO: 10.0})
+    copper.apply_changes(
+        {SettingKey.SCENARIO: ScenarioKind.COOLING.value, SettingKey.GRID_NODES: 50.0, SettingKey.TEMPO: 10.0}
+    )
     _run_until(copper, 30.0)
     assert not copper.apply_changes({SettingKey.MATERIAL: "copper"})
     assert copper.time == pytest.approx(30.0)
@@ -141,7 +154,9 @@ def test_copper_evens_out_temperature_faster_than_steel_without_time_reset(simul
 def test_cycle_heats_and_cools_source_center_every_60_seconds(simulation_config: SimulationConfig) -> None:
     """W cyklu 60/60 s temperatura w środku źródła rośnie w [0, 60] i [120, 180] s, a spada w [60, 120] s (kryterium 8)."""
     session = SimulationSession(simulation_config)
-    session.apply_changes({SettingKey.SCENARIO: ScenarioKind.HEATED_ELEMENT.value, SettingKey.GRID_NODES: 60.0, SettingKey.TEMPO: 5.0})
+    session.apply_changes(
+        {SettingKey.SCENARIO: ScenarioKind.HEATED_ELEMENT.value, SettingKey.GRID_NODES: 60.0, SettingKey.TEMPO: 5.0}
+    )
     samples = [(0.0, session.current_frame().probe_values[-1])]
     while session.time < 180.0 - 1e-9:
         frame = session.advance_frame(_IDLE_HEATER)
@@ -154,7 +169,9 @@ def test_cycle_heats_and_cools_source_center_every_60_seconds(simulation_config:
 def test_fr4_warning_appears_at_once_and_clears_below_glass_transition(simulation_config: SimulationConfig) -> None:
     """FR4 w stygnięciu przy 200 C od razu ostrzega, ostrzeżenie gaśnie poniżej 130 C, a stal przy 200 C nie ostrzega (kryterium 11)."""
     session = SimulationSession(simulation_config)
-    session.apply_changes({SettingKey.SCENARIO: ScenarioKind.COOLING.value, SettingKey.GRID_NODES: 50.0, SettingKey.TEMPO: 1.0})
+    session.apply_changes(
+        {SettingKey.SCENARIO: ScenarioKind.COOLING.value, SettingKey.GRID_NODES: 50.0, SettingKey.TEMPO: 1.0}
+    )
     assert not session.current_frame().over_limit
     session.apply_changes({SettingKey.MATERIAL: "fr4"})
     frame = session.current_frame()
@@ -169,7 +186,9 @@ def test_fr4_warning_appears_at_once_and_clears_below_glass_transition(simulatio
 def test_power_balance_closes_in_every_frame(simulation_config: SimulationConfig, kind: ScenarioKind) -> None:
     """W każdej klatce z aktywną nagrzewnicą składowe sumują się do mocy łącznych, a `dE/dt` domyka bilans z resztą 1e-9 (kryterium 6)."""
     session = SimulationSession(simulation_config)
-    session.apply_changes({SettingKey.SCENARIO: kind.value, SettingKey.GRID_NODES: 60.0, SettingKey.TIME_STEP: 0.5, SettingKey.TEMPO: 5.0})
+    session.apply_changes(
+        {SettingKey.SCENARIO: kind.value, SettingKey.GRID_NODES: 60.0, SettingKey.TIME_STEP: 0.5, SettingKey.TEMPO: 5.0}
+    )
     session.set_heater_mode(True)
     plate = session.settings.plate
     assert plate is not None
@@ -197,7 +216,14 @@ def test_live_material_and_thickness_change_keeps_power_balance(simulation_confi
 def test_frame_without_steps_has_no_power_point_and_academic_heat_is_zero(simulation_config: SimulationConfig) -> None:
     """Klatka bez kroków nie daje punktu bilansu, a klatka akademicka z krokami ma zerowe energie i ciepła (kryterium 8)."""
     session = SimulationSession(simulation_config)
-    session.apply_changes({SettingKey.SCENARIO: ScenarioKind.COOLING.value, SettingKey.GRID_NODES: 30.0, SettingKey.TIME_STEP: 0.5, SettingKey.TEMPO: 0.1})
+    session.apply_changes(
+        {
+            SettingKey.SCENARIO: ScenarioKind.COOLING.value,
+            SettingKey.GRID_NODES: 30.0,
+            SettingKey.TIME_STEP: 0.5,
+            SettingKey.TEMPO: 0.1,
+        }
+    )
     assert power_balance(session.current_frame()) is None
     short = session.advance_frame(_IDLE_HEATER)
     assert short.steps == 0

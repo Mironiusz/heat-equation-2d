@@ -14,7 +14,10 @@ async function readBrightness(source, size) {
   ctx.imageSmoothingQuality = 'high';
   ctx.drawImage(image, 0, 0, size, size);
   const { data } = ctx.getImageData(0, 0, size, size);
-  return Float32Array.from({ length: size * size }, (_, k) => (0.299 * data[4 * k] + 0.587 * data[4 * k + 1] + 0.114 * data[4 * k + 2]) / 255);
+  return Float32Array.from(
+    { length: size * size },
+    (_, k) => (0.299 * data[4 * k] + 0.587 * data[4 * k + 1] + 0.114 * data[4 * k + 2]) / 255,
+  );
 }
 
 /** Jeden obrót pętli `u += ratio * (lewy + prawy + gora + dol - 4 * u)`. Przez brzeg nic nie ucieka, tak jak w izolowanej płytce. */

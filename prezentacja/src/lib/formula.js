@@ -20,7 +20,10 @@ const UNITS_PER_EM = 1000;
 
 const adaptor = liteAdaptor();
 RegisterHTMLHandler(adaptor);
-const jax = mathjax.document('', { InputJax: new TeX({ packages: ['base', 'ams', 'html'] }), OutputJax: new SVG({ fontCache: 'none' }) });
+const jax = mathjax.document('', {
+  InputJax: new TeX({ packages: ['base', 'ams', 'html'] }),
+  OutputJax: new SVG({ fontCache: 'none' }),
+});
 
 /** Odczytuje przesunięcie i skalę z atrybutu `transform` zapisanego przez MathJaxa. */
 function readTransform(value) {
@@ -56,13 +59,17 @@ function collect(node, { x, y, s, tone }, glyphs) {
     const t = readTransform(child.getAttribute('transform'));
     const own = child.getAttribute('class')?.trim();
     const here = { x: x + s * t.dx, y: y + s * t.dy, s: s * t.s, tone: own || tone };
-    if (child.tagName === 'path') glyphs.push({ d: child.getAttribute('d'), key: child.getAttribute('data-c'), ...here });
+    if (child.tagName === 'path')
+      glyphs.push({ d: child.getAttribute('d'), key: child.getAttribute('data-c'), ...here });
     else if (child.tagName === 'rect') {
       const { d, key } = ruleOutline(child);
       const [rx, ry] = ['x', 'y'].map((name) => Number(child.getAttribute(name)));
       glyphs.push({ d, key, ...here, x: here.x + here.s * rx, y: here.y + here.s * ry });
     } else if (child.tagName === 'g') collect(child, here, glyphs);
-    else throw new Error(`Nieobsługiwany element wzoru: <${child.tagName}>. Użyj nawiasów \\big zamiast \\left i \\right.`);
+    else
+      throw new Error(
+        `Nieobsługiwany element wzoru: <${child.tagName}>. Użyj nawiasów \\big zamiast \\left i \\right.`,
+      );
   }
 }
 

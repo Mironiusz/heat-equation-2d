@@ -55,7 +55,8 @@ export function createPlate(n) {
     /** Pole ze współczynników, każdy pomnożony przez `gain(mu, p, q)`. */
     compose(coefficients, gain = () => 1) {
       const scaled = new Float64Array(n * n);
-      for (let p = 0; p < n; p++) for (let q = 0; q < n; q++) scaled[p * n + q] = coefficients[p * n + q] * gain(values[p] + values[q], p, q);
+      for (let p = 0; p < n; p++)
+        for (let q = 0; q < n; q++) scaled[p * n + q] = coefficients[p * n + q] * gain(values[p] + values[q], p, q);
       return multiply(multiply(basis, scaled, n, true), basis, n, false);
     },
   };
@@ -66,7 +67,8 @@ export function createRod(n) {
   const { basis, values } = cosineBasis(n);
   return {
     n,
-    decompose: (field) => Float64Array.from({ length: n }, (_, k) => field.reduce((sum, u, i) => sum + u * basis[k * n + i], 0)),
+    decompose: (field) =>
+      Float64Array.from({ length: n }, (_, k) => field.reduce((sum, u, i) => sum + u * basis[k * n + i], 0)),
     compose(coefficients, gain = () => 1) {
       const out = new Float64Array(n);
       for (let k = 0; k < n; k++) {
