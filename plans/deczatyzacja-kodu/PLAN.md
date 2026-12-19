@@ -275,7 +275,7 @@ Pull request scala się, gdy obaj autorzy go przeczytali. Przy każdym pliku czy
 | Przygotowanie  | wzorzec, dane filmów i FPS z `main` zapisane 2026-12-19                          |
 | 1 pliki        | zrobione 2026-12-19, wszystkie porównania bez różnic, czeka na przeczytanie      |
 | 2 ustawienia   | zrobione 2026-12-19 na gałęzi od etapu 1, porównania bez różnic, nieprzeczytane  |
-| 3 solver       | nie zaczęte                                                                      |
+| 3 solver       | zrobione 2026-12-19 na gałęzi od etapu 2, porównania bez różnic, brakuje pomiaru FPS |
 | 4 opisy        | nie zaczęte                                                                      |
 | 5 dokumenty    | nie zaczęte                                                                      |
 | 6 filmy        | nie zaczęte                                                                      |
