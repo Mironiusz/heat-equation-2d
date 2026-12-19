@@ -39,6 +39,9 @@ max-complexity = 15
 [tool.ruff.lint.pep8-naming]
 extend-ignore-names = ["eventFilter"]
 
+[tool.ruff.lint.isort]
+known-first-party = ["heat2d"]
+
 [tool.ruff.format]
 quote-style = "double"
 skip-magic-trailing-comma = false
@@ -58,4 +61,4 @@ addopts = "-ra"
 [tool.coverage.run]
 branch = true
 source = ["heat2d"]
-omit = ["heat2d/heat2d_gui/*", "heat2d/__main__.py"]
+omit = ["heat2d/gui/*", "heat2d/__main__.py"]

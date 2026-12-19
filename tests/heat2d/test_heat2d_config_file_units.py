@@ -4,8 +4,8 @@ from pathlib import Path
 
 import pytest
 
-from heat2d.heat2d_helpers.heat2d_helpers_config_file import SimulationConfigError, fetch_simulation_config
-from heat2d.heat2d_records import LimitKind, ScenarioKind, SimulationConfig, SourceProfile
+from heat2d.config_file import SimulationConfigError, fetch_simulation_config
+from heat2d.model import LimitKind, ScenarioKind, SimulationConfig, SourceProfile
 
 
 def _write_config(tmp_path: Path, text: str) -> Path:

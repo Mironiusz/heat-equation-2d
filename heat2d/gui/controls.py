@@ -20,7 +20,9 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from heat2d.heat2d_config import (
+from heat2d.model import BalanceCurve, ColorScaleMode, PlateSettings, ScenarioKind, SettingKey, SliderRange, SourceProfile, SourceSettings
+from heat2d.physics import resolve_heat_transfer_max
+from heat2d.settings import (
     AMBIENT_TEMPERATURE_RANGE,
     BALANCE_CURVE_LABELS,
     BALANCE_CURVES_AT_START,
@@ -41,9 +43,7 @@ from heat2d.heat2d_config import (
     THICKNESS_RANGE,
     TIME_STEP_RANGES,
 )
-from heat2d.heat2d_helpers.heat2d_helpers_domain import resolve_heat_transfer_max
-from heat2d.heat2d_logic import SimulationSession
-from heat2d.heat2d_records import BalanceCurve, ColorScaleMode, PlateSettings, ScenarioKind, SettingKey, SliderRange, SourceProfile, SourceSettings
+from heat2d.simulation import SimulationSession
 
 _SLIDER_STEPS = 1000
 _CM = 100.0

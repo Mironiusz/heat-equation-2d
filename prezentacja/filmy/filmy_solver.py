@@ -10,10 +10,10 @@ from filmy_encoder import FRAMES_PER_SECOND
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QImage, QPainter
 
-from heat2d.heat2d_config import COLORMAP_NAME, DEFAULT_CONFIG_PATH, HEATER_SCENARIOS
-from heat2d.heat2d_helpers.heat2d_helpers_config_file import fetch_simulation_config
-from heat2d.heat2d_logic import SimulationSession
-from heat2d.heat2d_records import ColorRange, FrameResult, HeaterInput, SettingKey
+from heat2d.config_file import fetch_simulation_config
+from heat2d.model import ColorRange, FrameResult, HeaterInput, SettingKey
+from heat2d.settings import COLORMAP_NAME, DEFAULT_CONFIG_PATH, HEATER_SCENARIOS
+from heat2d.simulation import SimulationSession
 
 IDLE_HEATER = HeaterInput(False, 0.0, 0.0)
 """Zgaszony palnik."""

@@ -6,7 +6,7 @@ import numpy as np
 from filmy_encoder import FRAMES_PER_SECOND
 from filmy_solver import IDLE_HEATER
 
-from heat2d.heat2d_records import HeaterInput
+from heat2d.model import HeaterInput
 
 LETTER_GAP = 0.75
 """Odstęp między literami napisu jako ułamek szerokości litery."""

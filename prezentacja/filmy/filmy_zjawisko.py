@@ -11,9 +11,9 @@ from filmy_solver import IDLE_HEATER, build_heat_image, build_heat_row, build_se
 from PySide6.QtCore import QRect, QSize
 from PySide6.QtGui import QImage
 
-from heat2d.heat2d_gui.heat2d_gui_panels import CENTIMETERS, HeatMapPanel, PowerBalancePanel, SurfacePanel, TimePlotMode, TimePlotPanel
-from heat2d.heat2d_logic import SimulationSession
-from heat2d.heat2d_records import ColorRange, HeaterInput, ScenarioKind, SettingKey, SourceProfile
+from heat2d.gui.panels import CENTIMETERS, HeatMapPanel, PowerBalancePanel, SurfacePanel, TimePlotMode, TimePlotPanel
+from heat2d.model import ColorRange, HeaterInput, ScenarioKind, SettingKey, SourceProfile
+from heat2d.simulation import SimulationSession
 
 _FRAME_TIME = 1 / FRAMES_PER_SECOND
 

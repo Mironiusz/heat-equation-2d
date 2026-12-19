@@ -13,8 +13,8 @@ import numpy as np
 import scipy.linalg
 import scipy.sparse
 
-from heat2d.heat2d_helpers.heat2d_helpers_builders import build_operator_1d
-from heat2d.heat2d_records import Grid, PlateCoefficients
+from heat2d.grid import build_operator_1d
+from heat2d.model import Grid, PlateCoefficients
 
 
 class CrankNicolsonSolver:

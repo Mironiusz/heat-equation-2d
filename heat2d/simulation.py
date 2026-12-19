@@ -6,8 +6,7 @@ from typing import Any
 
 import numpy as np
 
-from heat2d.heat2d_config import ACADEMIC_COLOR_RANGE, ACADEMIC_SIDE, CHANGE_EFFECTS, HEATER_SCENARIOS, STARTUP_SCENARIO
-from heat2d.heat2d_helpers.heat2d_helpers_builders import (
+from heat2d.grid import (
     build_academic_coefficients,
     build_grid,
     build_heater_power,
@@ -16,21 +15,7 @@ from heat2d.heat2d_helpers.heat2d_helpers_builders import (
     build_probe_points,
     build_source_distribution,
 )
-from heat2d.heat2d_helpers.heat2d_helpers_domain import (
-    resolve_error_norms,
-    resolve_exact_academic,
-    resolve_fixed_color_range,
-    resolve_heat_loss_split_w,
-    resolve_heat_transfer_max,
-    resolve_heater_mode,
-    resolve_over_limit,
-    resolve_plate_energy_j,
-    resolve_source_in_plate,
-    resolve_source_power_w,
-    resolve_steps_for_frame,
-)
-from heat2d.heat2d_helpers.heat2d_helpers_solver import CrankNicolsonSolver, build_crank_nicolson_solver
-from heat2d.heat2d_records import (
+from heat2d.model import (
     ChangeEffect,
     ColorRange,
     FrameResult,
@@ -48,6 +33,21 @@ from heat2d.heat2d_records import (
     SourceProfile,
     SourceSettings,
 )
+from heat2d.physics import (
+    resolve_error_norms,
+    resolve_exact_academic,
+    resolve_fixed_color_range,
+    resolve_heat_loss_split_w,
+    resolve_heat_transfer_max,
+    resolve_heater_mode,
+    resolve_over_limit,
+    resolve_plate_energy_j,
+    resolve_source_in_plate,
+    resolve_source_power_w,
+    resolve_steps_for_frame,
+)
+from heat2d.settings import ACADEMIC_COLOR_RANGE, ACADEMIC_SIDE, CHANGE_EFFECTS, HEATER_SCENARIOS, STARTUP_SCENARIO
+from heat2d.solver import CrankNicolsonSolver, build_crank_nicolson_solver
 
 _SCENARIO_FIELDS = {SettingKey.GRID_NODES: "grid_nodes", SettingKey.TIME_STEP: "time_step", SettingKey.TEMPO: "tempo"}
 _PLATE_FIELDS = {
@@ -91,7 +91,7 @@ def _replace_field[R](record: R, field_name: str, value: object) -> R:
     od razu wyjątkiem `TypeError` z `dataclasses.replace`.
     """
     changes: dict[str, Any] = {field_name: value}
-    return replace(record, **changes)  # type: ignore[type-var]  # R to zawsze rekord dataclass z heat2d_records
+    return replace(record, **changes)  # type: ignore[type-var]  # R to zawsze rekord dataclass z model.py
 
 
 class SimulationSession:

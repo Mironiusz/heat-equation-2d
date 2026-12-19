@@ -3,8 +3,8 @@
 import numpy as np
 import pytest
 
-from heat2d.heat2d_logic import SimulationSession
-from heat2d.heat2d_records import ColorRange, HeaterInput, ScenarioKind, SettingKey, SimulationConfig, SourceProfile
+from heat2d.model import ColorRange, HeaterInput, ScenarioKind, SettingKey, SimulationConfig, SourceProfile
+from heat2d.simulation import SimulationSession
 
 _IDLE_HEATER = HeaterInput(False, 0.0, 0.0)
 

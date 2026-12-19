@@ -6,7 +6,7 @@ Wartości startowe scenariuszy i tabela materiałów nie leżą tutaj, tylko w `
 from collections.abc import Mapping
 from pathlib import Path
 
-from heat2d.heat2d_records import BalanceCurve, ChangeEffect, ColorRange, ScenarioKind, SettingKey, SliderRange
+from heat2d.model import BalanceCurve, ChangeEffect, ColorRange, ScenarioKind, SettingKey, SliderRange
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 """Korzeń repozytorium, liczony od położenia pakietu."""

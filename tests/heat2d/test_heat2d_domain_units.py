@@ -6,8 +6,9 @@ from dataclasses import replace
 import numpy as np
 import pytest
 
-from heat2d.heat2d_helpers.heat2d_helpers_builders import build_grid, build_plate_coefficients
-from heat2d.heat2d_helpers.heat2d_helpers_domain import (
+from heat2d.grid import build_grid, build_plate_coefficients
+from heat2d.model import BalanceCurve, ColorRange, FrameResult, PlateSettings, ScenarioKind, SimulationConfig, SourceProfile, SourceSettings
+from heat2d.physics import (
     resolve_auto_color_range,
     resolve_error_norms,
     resolve_exact_academic,
@@ -23,7 +24,6 @@ from heat2d.heat2d_helpers.heat2d_helpers_domain import (
     resolve_source_power_w,
     resolve_steps_for_frame,
 )
-from heat2d.heat2d_records import BalanceCurve, ColorRange, FrameResult, PlateSettings, ScenarioKind, SimulationConfig, SourceProfile, SourceSettings
 
 _CYCLE_SOURCE = SourceSettings(power_w=5.0, profile=SourceProfile.CYCLE, size_m=0.02, center_x_m=0.05, center_y_m=0.05, cycle_on_s=60.0, cycle_off_s=40.0)
 _PLATE = PlateSettings("aluminum", 0.10, 0.08, 0.002, 20.0, 20.0, 10.0)

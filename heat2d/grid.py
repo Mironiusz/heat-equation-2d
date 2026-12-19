@@ -7,8 +7,7 @@ import math
 
 import numpy as np
 
-from heat2d.heat2d_config import HEATER_SIGMA_RATIO, PROBE_LAYOUT, SOURCE_PROBE_LABEL
-from heat2d.heat2d_records import (
+from heat2d.model import (
     Grid,
     HeaterInput,
     HeaterSettings,
@@ -19,6 +18,7 @@ from heat2d.heat2d_records import (
     ScenarioSettings,
     SourceSettings,
 )
+from heat2d.settings import HEATER_SIGMA_RATIO, PROBE_LAYOUT, SOURCE_PROBE_LABEL
 
 _MIN_SHORT_SIDE_NODES = 2
 _MIN_SHORT_SIDE_NODES_DIRICHLET = 3

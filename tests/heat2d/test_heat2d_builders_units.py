@@ -5,7 +5,7 @@ import math
 import numpy as np
 import pytest
 
-from heat2d.heat2d_helpers.heat2d_helpers_builders import (
+from heat2d.grid import (
     build_academic_coefficients,
     build_grid,
     build_heater_power,
@@ -15,7 +15,7 @@ from heat2d.heat2d_helpers.heat2d_helpers_builders import (
     build_probe_points,
     build_source_distribution,
 )
-from heat2d.heat2d_records import HeaterInput, HeaterSettings, ScenarioKind, SimulationConfig, SourceProfile, SourceSettings
+from heat2d.model import HeaterInput, HeaterSettings, ScenarioKind, SimulationConfig, SourceProfile, SourceSettings
 
 
 def _source(size_m: float, center_x_m: float, center_y_m: float) -> SourceSettings:

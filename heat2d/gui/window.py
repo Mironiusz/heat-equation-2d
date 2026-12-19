@@ -9,14 +9,14 @@ from pathlib import Path
 from PySide6.QtCore import Qt, QTimer, Signal
 from PySide6.QtWidgets import QApplication, QLabel, QMainWindow, QMessageBox, QScrollArea, QSplitter, QWidget
 
-from heat2d.heat2d_config import DEFAULT_CONFIG_PATH, FRAME_INTERVAL_MS, OUTPUT_DIR
-from heat2d.heat2d_gui.heat2d_gui_controls import ControlPanel, PanelName
-from heat2d.heat2d_gui.heat2d_gui_export import ExportError, apply_png_export
-from heat2d.heat2d_gui.heat2d_gui_panels import CENTIMETERS, DIMENSIONLESS, HeatMapPanel, PowerBalancePanel, SurfacePanel, TimePlotMode, TimePlotPanel
-from heat2d.heat2d_helpers.heat2d_helpers_config_file import SimulationConfigError, fetch_simulation_config
-from heat2d.heat2d_helpers.heat2d_helpers_domain import resolve_auto_color_range
-from heat2d.heat2d_logic import SimulationSession
-from heat2d.heat2d_records import ColorScaleMode, FrameResult, SettingKey, SimulationConfig
+from heat2d.config_file import SimulationConfigError, fetch_simulation_config
+from heat2d.gui.controls import ControlPanel, PanelName
+from heat2d.gui.export import ExportError, apply_png_export
+from heat2d.gui.panels import CENTIMETERS, DIMENSIONLESS, HeatMapPanel, PowerBalancePanel, SurfacePanel, TimePlotMode, TimePlotPanel
+from heat2d.model import ColorScaleMode, FrameResult, SettingKey, SimulationConfig
+from heat2d.physics import resolve_auto_color_range
+from heat2d.settings import DEFAULT_CONFIG_PATH, FRAME_INTERVAL_MS, OUTPUT_DIR
+from heat2d.simulation import SimulationSession
 
 _ERROR_LABELS = ("błąd max", "błąd RMS")
 _FPS_WINDOW_S = 1.0

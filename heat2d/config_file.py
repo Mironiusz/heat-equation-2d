@@ -10,7 +10,21 @@ from collections.abc import Mapping
 from enum import StrEnum
 from pathlib import Path
 
-from heat2d.heat2d_config import (
+from heat2d.model import (
+    HeaterSettings,
+    LimitKind,
+    Material,
+    PlateSettings,
+    ScenarioKind,
+    ScenarioSettings,
+    SimulationConfig,
+    SliderRange,
+    SourcedValue,
+    SourceProfile,
+    SourceSettings,
+)
+from heat2d.physics import resolve_heat_transfer_max, resolve_source_in_plate
+from heat2d.settings import (
     AMBIENT_TEMPERATURE_RANGE,
     CYCLE_RANGE,
     GRID_NODES_LIMIT_DEFAULT,
@@ -25,20 +39,6 @@ from heat2d.heat2d_config import (
     TEMPO_RANGES,
     THICKNESS_RANGE,
     TIME_STEP_RANGES,
-)
-from heat2d.heat2d_helpers.heat2d_helpers_domain import resolve_heat_transfer_max, resolve_source_in_plate
-from heat2d.heat2d_records import (
-    HeaterSettings,
-    LimitKind,
-    Material,
-    PlateSettings,
-    ScenarioKind,
-    ScenarioSettings,
-    SimulationConfig,
-    SliderRange,
-    SourcedValue,
-    SourceProfile,
-    SourceSettings,
 )
 
 _CM = 0.01

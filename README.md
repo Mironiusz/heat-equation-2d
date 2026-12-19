@@ -43,7 +43,7 @@ Tabela materiałów i wartości startowe scenariuszy leżą w `config/simulation
 
 - każda stała materiałowa ma postać `{ value = ..., source = "..." }`, czyli wartość razem ze źródłem,
 - jednostki są w nazwach kluczy (`plate_width_cm`, `thickness_mm`, `time_step_s`), aplikacja sama przelicza je na SI,
-- zakresy suwaków nie są częścią pliku, leżą w `heat2d/heat2d_config.py`.
+- zakresy suwaków nie są częścią pliku, leżą w `heat2d/settings.py`.
 
 Plik jest walidowany ściśle przy starcie. Brakujący albo nadmiarowy klucz, zły typ, wartość poza zakresem suwaka albo brak pliku kończy się oknem z komunikatem i tym samym tekstem na stderr, a aplikacja wychodzi z kodem 1 bez otwierania okna symulacji. Komunikat ma postać `pole = wartość: oczekiwanie`, na przykład:
 
@@ -79,7 +79,7 @@ Przełącznik "Limit siatki" ma dwie pozycje: 200 węzłów na dłuższym boku i
 make measure-fps N="700 750 800 850"
 ```
 
-Dla każdego N skrypt otwiera prawdziwe, zmaksymalizowane okno z płytką do grzania, czterema panelami i wszystkimi siedmioma krzywymi bilansu mocy, ustawia jeden krok czasu na klatkę i przez 10 s (po 2 s rozgrzewki) liczy klatki. Wynik trzeba wpisać ręcznie do `GRID_NODES_FULL_LIMIT` w `heat2d/heat2d_config.py` razem z datą i wynikiem pomiaru w docstringu. Bieżąca wartość 750 pochodzi z pomiaru z 2026-12-10 na Windowsie z monitorem 120 Hz i została potwierdzona 2026-12-15 na Linuksie z Waylandem i monitorem 144 Hz. Na innym komputerze może być inna.
+Dla każdego N skrypt otwiera prawdziwe, zmaksymalizowane okno z płytką do grzania, czterema panelami i wszystkimi siedmioma krzywymi bilansu mocy, ustawia jeden krok czasu na klatkę i przez 10 s (po 2 s rozgrzewki) liczy klatki. Wynik trzeba wpisać ręcznie do `GRID_NODES_FULL_LIMIT` w `heat2d/settings.py` razem z datą i wynikiem pomiaru w docstringu. Bieżąca wartość 750 pochodzi z pomiaru z 2026-12-10 na Windowsie z monitorem 120 Hz i została potwierdzona 2026-12-15 na Linuksie z Waylandem i monitorem 144 Hz. Na innym komputerze może być inna.
 
 ## Prezentacja
 

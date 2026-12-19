@@ -4,9 +4,9 @@ import numpy as np
 import scipy.sparse
 import scipy.sparse.linalg
 
-from heat2d.heat2d_helpers.heat2d_helpers_builders import build_academic_coefficients, build_grid, build_operator_1d, build_plate_coefficients
-from heat2d.heat2d_helpers.heat2d_helpers_solver import build_crank_nicolson_solver
-from heat2d.heat2d_records import Grid, PlateCoefficients, PlateSettings, SimulationConfig
+from heat2d.grid import build_academic_coefficients, build_grid, build_operator_1d, build_plate_coefficients
+from heat2d.model import Grid, PlateCoefficients, PlateSettings, SimulationConfig
+from heat2d.solver import build_crank_nicolson_solver
 
 _TOLERANCE = 1e-10
 

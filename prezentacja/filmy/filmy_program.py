@@ -11,8 +11,8 @@ from filmy_panele import PanelPlace, compose_panels, create_panel
 from filmy_solver import IDLE_HEATER, build_heat_row, build_session, iterate_frames, require_rounded, resolve_mark_s, write_film_data
 from PySide6.QtCore import QRect, QSize
 
-from heat2d.heat2d_gui.heat2d_gui_panels import PowerBalancePanel
-from heat2d.heat2d_records import ColorRange, HeaterInput, ScenarioKind, SettingKey, SourceProfile
+from heat2d.gui.panels import PowerBalancePanel
+from heat2d.model import ColorRange, HeaterInput, ScenarioKind, SettingKey, SourceProfile
 
 _FRAME_TIME = 1 / FRAMES_PER_SECOND
 

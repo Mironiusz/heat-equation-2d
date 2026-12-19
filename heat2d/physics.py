@@ -8,15 +8,7 @@ from dataclasses import replace
 
 import numpy as np
 
-from heat2d.heat2d_config import (
-    AUTO_COLOR_SPAN_MIN,
-    BIOT_LIMIT,
-    COLOR_SPAN_MIN_K,
-    HEAT_TRANSFER_MAX_W_M2K,
-    HEATER_SCENARIOS,
-    SOURCE_SIZE_RANGE,
-)
-from heat2d.heat2d_records import (
+from heat2d.model import (
     ColorRange,
     ErrorNorms,
     FrameResult,
@@ -28,6 +20,14 @@ from heat2d.heat2d_records import (
     ScenarioKind,
     SourceProfile,
     SourceSettings,
+)
+from heat2d.settings import (
+    AUTO_COLOR_SPAN_MIN,
+    BIOT_LIMIT,
+    COLOR_SPAN_MIN_K,
+    HEAT_TRANSFER_MAX_W_M2K,
+    HEATER_SCENARIOS,
+    SOURCE_SIZE_RANGE,
 )
 
 _STEP_ROUNDING_TOLERANCE = 1e-9

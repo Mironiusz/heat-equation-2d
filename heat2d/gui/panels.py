@@ -14,9 +14,9 @@ from PySide6.QtCore import QCoreApplication, QEvent, QObject, QPointF, QRectF, Q
 from PySide6.QtGui import QBrush, QColor, QMouseEvent, QPen
 from PySide6.QtWidgets import QGraphicsEllipseItem, QLabel, QStackedWidget, QVBoxLayout, QWidget
 
-from heat2d.heat2d_config import BALANCE_CURVE_LABELS, BALANCE_CURVES_AT_START, COLORMAP_NAME, SURFACE_HEIGHT_RATIO, SURFACE_MAX_NODES
-from heat2d.heat2d_helpers.heat2d_helpers_domain import resolve_power_balance
-from heat2d.heat2d_records import BalanceCurve, ColorRange, FrameResult, Grid, HeaterInput, PowerBalance
+from heat2d.model import BalanceCurve, ColorRange, FrameResult, Grid, HeaterInput, PowerBalance
+from heat2d.physics import resolve_power_balance
+from heat2d.settings import BALANCE_CURVE_LABELS, BALANCE_CURVES_AT_START, COLORMAP_NAME, SURFACE_HEIGHT_RATIO, SURFACE_MAX_NODES
 
 _HEATER_PEN = QPen(QColor(0, 220, 255), 0)
 _HEATER_ACTIVE_BRUSH = QBrush(QColor(0, 220, 255, 70))

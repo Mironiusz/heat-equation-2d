@@ -2,9 +2,9 @@
 
 import pytest
 
-from heat2d.heat2d_config import DEFAULT_CONFIG_PATH
-from heat2d.heat2d_helpers.heat2d_helpers_config_file import fetch_simulation_config
-from heat2d.heat2d_records import SimulationConfig
+from heat2d.config_file import fetch_simulation_config
+from heat2d.model import SimulationConfig
+from heat2d.settings import DEFAULT_CONFIG_PATH
 
 
 @pytest.fixture

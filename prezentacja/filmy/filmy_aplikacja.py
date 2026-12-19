@@ -4,11 +4,11 @@ from PySide6.QtCore import QEvent, QPointF, Qt
 from PySide6.QtGui import QImage, QMouseEvent
 from PySide6.QtWidgets import QApplication
 
-from heat2d.heat2d_config import DEFAULT_CONFIG_PATH
-from heat2d.heat2d_gui.heat2d_gui_panels import CENTIMETERS
-from heat2d.heat2d_gui.heat2d_gui_window import MainWindow
-from heat2d.heat2d_helpers.heat2d_helpers_config_file import fetch_simulation_config
-from heat2d.heat2d_records import FrameResult, SettingKey
+from heat2d.config_file import fetch_simulation_config
+from heat2d.gui.panels import CENTIMETERS
+from heat2d.gui.window import MainWindow
+from heat2d.model import FrameResult, SettingKey
+from heat2d.settings import DEFAULT_CONFIG_PATH
 
 FILM_SIZE = (1600, 900)
 """Rozmiar okna i klatki nagrania."""

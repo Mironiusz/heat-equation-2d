@@ -6,11 +6,11 @@ import math
 import numpy as np
 import pytest
 
-from heat2d.heat2d_helpers.heat2d_helpers_builders import build_academic_coefficients, build_grid, build_plate_coefficients
-from heat2d.heat2d_helpers.heat2d_helpers_domain import resolve_error_norms, resolve_exact_academic, resolve_heat_loss_w, resolve_power_balance
-from heat2d.heat2d_helpers.heat2d_helpers_solver import build_crank_nicolson_solver
-from heat2d.heat2d_logic import SimulationSession
-from heat2d.heat2d_records import ErrorNorms, FrameResult, HeaterInput, PowerBalance, ScenarioKind, SettingKey, SimulationConfig, SourceProfile
+from heat2d.grid import build_academic_coefficients, build_grid, build_plate_coefficients
+from heat2d.model import ErrorNorms, FrameResult, HeaterInput, PowerBalance, ScenarioKind, SettingKey, SimulationConfig, SourceProfile
+from heat2d.physics import resolve_error_norms, resolve_exact_academic, resolve_heat_loss_w, resolve_power_balance
+from heat2d.simulation import SimulationSession
+from heat2d.solver import build_crank_nicolson_solver
 
 _IDLE_HEATER = HeaterInput(False, 0.0, 0.0)
 _CONVERGENCE_GRIDS = (17, 33, 65, 129)
