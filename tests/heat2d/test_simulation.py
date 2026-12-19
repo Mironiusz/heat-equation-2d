@@ -4,7 +4,7 @@ import numpy as np
 import pytest
 
 from heat2d.model import ColorRange, HeaterInput, SimulationConfig
-from heat2d.settings import ScenarioKind, SettingKey, SourceProfile
+from heat2d.settings import Range, ScenarioKind, SettingKey, SourceProfile
 from heat2d.simulation import SimulationSession, auto_color_range, fixed_color_range, next_heater_mode, steps_for_frame
 
 _IDLE_HEATER = HeaterInput(False, 0.0, 0.0)
@@ -106,6 +106,27 @@ def test_source_is_pulled_inside_smaller_plate(simulation_config: SimulationConf
     source = session.settings.source
     assert source is not None
     assert (source.profile, source.cycle_on_s, source.power_w) == (SourceProfile.CONSTANT, 30.0, 2.0)
+
+
+def test_slider_ranges_follow_plate_and_source(simulation_config: SimulationConfig) -> None:
+    """Górę `h` ogranicza materiał z grubością, a bok i środek źródła wymiary płytki."""
+    session = SimulationSession(simulation_config)
+    assert session.slider_range(SettingKey.SOURCE_SIZE) == Range(0.005, 0.10)
+    assert session.slider_value(SettingKey.SOURCE_SIZE) is None
+    session.apply_changes({SettingKey.SCENARIO: ScenarioKind.HEATED_ELEMENT.value, SettingKey.MATERIAL: "fr4"})
+    session.apply_changes({SettingKey.THICKNESS: 0.002, SettingKey.PLATE_WIDTH: 0.08, SettingKey.PLATE_HEIGHT: 0.06})
+    assert session.slider_value(SettingKey.SOURCE_SIZE) == pytest.approx(0.02)
+    heat_transfer = session.slider_range(SettingKey.HEAT_TRANSFER)
+    assert (heat_transfer.low, heat_transfer.high) == (2.0, pytest.approx(14.5))
+    assert session.slider_range(SettingKey.SOURCE_SIZE) == Range(0.005, 0.06)
+    center_x, center_y = (
+        session.slider_range(SettingKey.SOURCE_CENTER_X),
+        session.slider_range(SettingKey.SOURCE_CENTER_Y),
+    )
+    assert (center_x.low, center_x.high) == (pytest.approx(0.01), pytest.approx(0.07))
+    assert (center_y.low, center_y.high) == (pytest.approx(0.01), pytest.approx(0.05))
+    assert session.slider_range(SettingKey.THICKNESS) == Range(0.0002, 0.005)
+    assert session.slider_range(SettingKey.GRID_NODES, full_grid=True).high == 750
 
 
 def test_settings_of_each_scenario_are_remembered(simulation_config: SimulationConfig) -> None:

@@ -27,56 +27,28 @@ from heat2d.physics import (
     fit_source_to_plate,
     is_over_limit,
     max_heat_transfer,
+    max_source_size,
     plate_coefficients,
     plate_energy_j,
+    source_center_range,
     source_power_w,
     surface_and_edge_loss_w,
 )
 from heat2d.settings import (
     ACADEMIC_SIDE,
     AUTO_COLOR_SPAN_MIN,
-    CHANGE_EFFECTS,
     COLOR_SPAN_MIN_K,
     HEATER_SCENARIOS,
+    SLIDERS,
     STARTUP_SCENARIO,
-    ChangeEffect,
+    Range,
     ScenarioKind,
+    Section,
     SettingKey,
     SourceProfile,
+    slider_range,
 )
 from heat2d.solver import CrankNicolsonSolver, build_crank_nicolson_solver
-
-_SCENARIO_FIELDS = {SettingKey.GRID_NODES: "grid_nodes", SettingKey.TIME_STEP: "time_step", SettingKey.TEMPO: "tempo"}
-
-_PLATE_FIELDS = {
-    SettingKey.MATERIAL: "material_key",
-    SettingKey.PLATE_WIDTH: "width_m",
-    SettingKey.PLATE_HEIGHT: "height_m",
-    SettingKey.THICKNESS: "thickness_m",
-    SettingKey.INITIAL_TEMPERATURE: "initial_temperature_c",
-    SettingKey.AMBIENT_TEMPERATURE: "ambient_temperature_c",
-    SettingKey.HEAT_TRANSFER: "heat_transfer_w_m2k",
-}
-
-_SOURCE_FIELDS = {
-    SettingKey.SOURCE_PROFILE: "profile",
-    SettingKey.SOURCE_POWER: "power_w",
-    SettingKey.SOURCE_SIZE: "size_m",
-    SettingKey.SOURCE_CENTER_X: "center_x_m",
-    SettingKey.SOURCE_CENTER_Y: "center_y_m",
-    SettingKey.CYCLE_ON: "cycle_on_s",
-    SettingKey.CYCLE_OFF: "cycle_off_s",
-}
-_HEATER_FIELDS = {SettingKey.HEATER_POWER: "power_w", SettingKey.HEATER_RADIUS: "radius_m"}
-_SOLVER_KEYS = frozenset(
-    {
-        SettingKey.MATERIAL,
-        SettingKey.HEAT_TRANSFER,
-        SettingKey.THICKNESS,
-        SettingKey.AMBIENT_TEMPERATURE,
-        SettingKey.TIME_STEP,
-    }
-)
 
 ACADEMIC_COLOR_RANGE = ColorRange(0.0, 1.0)
 """Stała skala kolorów scenariusza akademickiego."""
@@ -93,16 +65,6 @@ class _FrameHeat:
     heater_j: float
     surface_j: float
     edges_j: float
-
-
-def _replace_field[R](record: R, field_name: str, value: object) -> R:
-    """Zwraca kopię zamrożonego rekordu z jednym polem podmienionym po nazwie.
-
-    Nazwy pól pochodzą ze stałych tablic przypisania ustawień do pól rekordów, więc literówka kończy się
-    od razu wyjątkiem `TypeError` z `dataclasses.replace`.
-    """
-    changes: dict[str, Any] = {field_name: value}
-    return replace(record, **changes)  # type: ignore[type-var]  # R to zawsze rekord dataclass z model.py
 
 
 def steps_for_frame(time_debt: float, tempo: float, time_step: float) -> tuple[int, float]:
@@ -230,26 +192,44 @@ class SimulationSession:
         """Bieżąca moc i promień nagrzewnicy."""
         return self._heater_settings
 
+    def slider_value(self, key: SettingKey) -> float | None:
+        """Bieżąca wartość suwaka, `None` gdy scenariusz nie ma płytki albo źródła, których suwak dotyczy."""
+        row = SLIDERS[key]
+        record = self._record(row.section)
+        return None if record is None else getattr(record, row.field)
+
+    def slider_range(self, key: SettingKey, full_grid: bool = False) -> Range:
+        """Zakres suwaka przy bieżącym scenariuszu, materiale, płytce i boku źródła."""
+        bounds = slider_range(key, self._scenario, full_grid)
+        plate, source = self.settings.plate, self.settings.source
+        if plate is not None and key == SettingKey.HEAT_TRANSFER:
+            material = self._config.materials[plate.material_key]
+            return Range(bounds.low, max_heat_transfer(material, plate.thickness_m))
+        if plate is None or source is None:
+            return bounds
+        if key == SettingKey.SOURCE_SIZE:
+            return Range(bounds.low, max_source_size(plate))
+        if key == SettingKey.SOURCE_CENTER_X:
+            return source_center_range(source.size_m, plate.width_m)
+        if key == SettingKey.SOURCE_CENTER_Y:
+            return source_center_range(source.size_m, plate.height_m)
+        return bounds
+
     def apply_changes(self, changes: Mapping[SettingKey, float | str]) -> bool:
         """Wpisuje zmiany ustawień i stosuje ich skutek, zwraca, czy był restart.
 
         Zmiany są wpisywane w kolejności, a zmiana scenariusza przełącza scenariusz, do którego trafiają kolejne.
-        Jakakolwiek zmiana ze skutkiem `RESTART` daje jeden restart. Zmiana na żywo materiału, `h`, grubości,
-        temperatury otoczenia albo kroku czasu przebudowuje współczynniki i solver bez ruszania pola i czasu.
-        Temperatura początkowa jest tylko zapamiętywana do następnego startu. Po każdej zmianie `h` jest obcinane
-        do granicy Biota, a źródło dociągane do płytki.
+        Bez restartu pole i czas zostają, zmienia się najwyżej solver. Temperatura początkowa czeka na następny start.
         """
-        restart = False
-        rebuild = False
+        restarts = False
         for key, value in changes.items():
             self._write_setting(key, value)
-            restart = restart or CHANGE_EFFECTS[key] == ChangeEffect.RESTART
-            rebuild = rebuild or key in _SOLVER_KEYS
-        if restart:
+            restarts = restarts or key == SettingKey.SCENARIO or (key in SLIDERS and SLIDERS[key].restarts)
+        if restarts:
             self.restart()
-        elif rebuild:
+        elif (self._current_coefficients(), self.settings.time_step) != (self._coefficients, self._solver_time_step):
             self._rebuild_solver()
-        return restart
+        return restarts
 
     def set_heater_mode(self, enabled: bool) -> None:
         """Włącza albo wyłącza tryb nagrzewnicy, a włączenie w scenariuszu bez nagrzewnicy odrzuca wyjątkiem `ValueError`."""
@@ -313,56 +293,55 @@ class SimulationSession:
         """Zwraca wynik bieżącego stanu bez kroku czasu, do odświeżenia widoku w pauzie i po restarcie."""
         return self._frame(0, _FrameHeat(0.0, self._energy(self._field), 0.0, 0.0, 0.0, 0.0))
 
+    def _record(self, section: Section) -> ScenarioSettings | PlateSettings | SourceSettings | HeaterSettings | None:
+        """Rekord bieżących ustawień, w którym leżą pola sekcji, `None` gdy scenariusz go nie ma."""
+        if section == "heater":
+            return self._heater_settings
+        if section == "scenario":
+            return self.settings
+        return self.settings.plate if section == "plate" else self.settings.source
+
     def _write_setting(self, key: SettingKey, value: float | str) -> None:
-        """Wpisuje jedną wartość do ustawień bieżącego scenariusza albo nagrzewnicy i pilnuje ograniczeń płytki."""
-        settings = self.settings
+        """Wpisuje jedną wartość do ustawień: suwaki według tabeli, a trzy listy wprost."""
         if key == SettingKey.SCENARIO:
             new_kind = ScenarioKind(str(value))
             self._heater_mode = next_heater_mode(self._heater_mode, self._scenario, new_kind)
             self._scenario = new_kind
-        elif key in _SCENARIO_FIELDS:
-            converted = round(float(value)) if key == SettingKey.GRID_NODES else float(value)
-            self._settings[self._scenario] = _replace_field(settings, _SCENARIO_FIELDS[key], converted)
-        elif key in _HEATER_FIELDS:
-            self._heater_settings = _replace_field(self._heater_settings, _HEATER_FIELDS[key], float(value))
-        elif key in _PLATE_FIELDS:
-            plate = _replace_field(self._require_plate(key), _PLATE_FIELDS[key], self._convert_plate_value(key, value))
-            self._settings[self._scenario] = self._fit_to_plate(settings, plate, settings.source)
+        elif key == SettingKey.MATERIAL:
+            if value not in self._config.materials:
+                raise ValueError(f"Nieznany materiał: {value}")
+            self._write_field(key, "plate", "material_key", str(value))
+        elif key == SettingKey.SOURCE_PROFILE:
+            self._write_field(key, "source", "profile", SourceProfile(str(value)))
         else:
-            converted_source = SourceProfile(str(value)) if key == SettingKey.SOURCE_PROFILE else float(value)
-            source = _replace_field(self._require_source(key), _SOURCE_FIELDS[key], converted_source)
-            self._settings[self._scenario] = self._fit_to_plate(settings, self._require_plate(key), source)
+            number = round(float(value)) if key == SettingKey.GRID_NODES else float(value)
+            self._write_field(key, SLIDERS[key].section, SLIDERS[key].field, number)
 
-    def _convert_plate_value(self, key: SettingKey, value: float | str) -> float | str:
-        """Zamienia wartość ustawienia płytki na typ pola rekordu, a nieznany materiał odrzuca wyjątkiem `ValueError`."""
-        if key != SettingKey.MATERIAL:
-            return float(value)
-        if value not in self._config.materials:
-            raise ValueError(f"Nieznany materiał: {value}")
-        return str(value)
+    def _write_field(self, key: SettingKey, section: Section, field: str, value: object) -> None:
+        """Podmienia jedno pole w rekordzie sekcji, a `ValueError` oznacza, że bieżący scenariusz go nie ma."""
+        record = self._record(section)
+        if record is None:
+            raise ValueError(f"Ustawienie {key.value} nie dotyczy scenariusza {self._scenario.value}")
+        changes: dict[str, Any] = {field: value}
+        changed: Any = replace(record, **changes)
+        if section == "heater":
+            self._heater_settings = changed
+            return
+        # "plate" i "source" to także nazwy pól w ScenarioSettings
+        settings = changed if section == "scenario" else replace(self.settings, **{section: changed})
+        self._settings[self._scenario] = self._fit_to_plate(settings)
 
-    def _require_plate(self, key: SettingKey) -> PlateSettings:
-        """Zwraca płytkę bieżącego scenariusza albo zgłasza `ValueError`, gdy ustawienie płytki trafia do akademickiego."""
-        plate = self.settings.plate
+    def _fit_to_plate(self, settings: ScenarioSettings) -> ScenarioSettings:
+        """Obcina `h` do granicy Biota i dociąga źródło do płytki."""
+        plate, source = settings.plate, settings.source
         if plate is None:
-            raise ValueError(f"Ustawienie {key.value} nie dotyczy scenariusza {self._scenario.value}")
-        return plate
-
-    def _require_source(self, key: SettingKey) -> SourceSettings:
-        """Zwraca źródło bieżącego scenariusza albo zgłasza `ValueError`, gdy scenariusz nie ma źródła."""
-        source = self.settings.source
-        if source is None:
-            raise ValueError(f"Ustawienie {key.value} nie dotyczy scenariusza {self._scenario.value}")
-        return source
-
-    def _fit_to_plate(
-        self, settings: ScenarioSettings, plate: PlateSettings, source: SourceSettings | None
-    ) -> ScenarioSettings:
-        """Wpisuje płytkę i źródło do ustawień scenariusza, obcinając `h` do granicy Biota i dociągając źródło do płytki."""
+            return settings
         heat_transfer_max = max_heat_transfer(self._config.materials[plate.material_key], plate.thickness_m)
-        plate = replace(plate, heat_transfer_w_m2k=min(plate.heat_transfer_w_m2k, heat_transfer_max))
-        fitted_source = None if source is None else fit_source_to_plate(source, plate)
-        return replace(settings, plate=plate, source=fitted_source)
+        return replace(
+            settings,
+            plate=replace(plate, heat_transfer_w_m2k=min(plate.heat_transfer_w_m2k, heat_transfer_max)),
+            source=None if source is None else fit_source_to_plate(source, plate),
+        )
 
     def _current_coefficients(self) -> PlateCoefficients:
         """Składa współczynniki równania dla bieżącego scenariusza."""
@@ -374,8 +353,9 @@ class SimulationSession:
     def _rebuild_solver(self) -> None:
         """Przebudowuje współczynniki i solver dla bieżącej siatki, bez ruszania pola i czasu."""
         self._coefficients = self._current_coefficients()
+        self._solver_time_step = self.settings.time_step
         self._solver: CrankNicolsonSolver = build_crank_nicolson_solver(
-            self._grid, self._coefficients, self.settings.time_step
+            self._grid, self._coefficients, self._solver_time_step
         )
 
     def _heater_power(self, heater: HeaterInput) -> np.ndarray:

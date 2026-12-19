@@ -45,14 +45,6 @@ class BalanceCurve(StrEnum):
     ENERGY_RATE = "energy_rate"
 
 
-class ChangeEffect(StrEnum):
-    """Skutek zmiany ustawienia: restart symulacji, zmiana na żywo albo zmiana od następnego startu."""
-
-    RESTART = auto()
-    LIVE = auto()
-    NEXT_START = auto()
-
-
 class SettingKey(StrEnum):
     """Ustawienie, które użytkownik może zmienić w trakcie animacji."""
 
@@ -84,6 +76,10 @@ class Range:
 
     low: float
     high: float
+
+    def clip(self, value: float) -> float:
+        """Zwraca wartość obciętą do zakresu."""
+        return min(max(value, self.low), self.high)
 
 
 @dataclass(frozen=True)
@@ -220,30 +216,6 @@ PROBE_LAYOUT: tuple[tuple[str, float, float], ...] = (
 
 SOURCE_PROBE_LABEL = "środek źródła"
 """Opis dodatkowego punktu kontrolnego w środku źródła elementu z grzaniem."""
-
-CHANGE_EFFECTS: Mapping[SettingKey, ChangeEffect] = {
-    SettingKey.SCENARIO: ChangeEffect.RESTART,
-    SettingKey.GRID_NODES: ChangeEffect.RESTART,
-    SettingKey.PLATE_WIDTH: ChangeEffect.RESTART,
-    SettingKey.PLATE_HEIGHT: ChangeEffect.RESTART,
-    SettingKey.SOURCE_SIZE: ChangeEffect.RESTART,
-    SettingKey.SOURCE_CENTER_X: ChangeEffect.RESTART,
-    SettingKey.SOURCE_CENTER_Y: ChangeEffect.RESTART,
-    SettingKey.INITIAL_TEMPERATURE: ChangeEffect.NEXT_START,
-    SettingKey.MATERIAL: ChangeEffect.LIVE,
-    SettingKey.TIME_STEP: ChangeEffect.LIVE,
-    SettingKey.TEMPO: ChangeEffect.LIVE,
-    SettingKey.THICKNESS: ChangeEffect.LIVE,
-    SettingKey.AMBIENT_TEMPERATURE: ChangeEffect.LIVE,
-    SettingKey.HEAT_TRANSFER: ChangeEffect.LIVE,
-    SettingKey.SOURCE_PROFILE: ChangeEffect.LIVE,
-    SettingKey.SOURCE_POWER: ChangeEffect.LIVE,
-    SettingKey.CYCLE_ON: ChangeEffect.LIVE,
-    SettingKey.CYCLE_OFF: ChangeEffect.LIVE,
-    SettingKey.HEATER_POWER: ChangeEffect.LIVE,
-    SettingKey.HEATER_RADIUS: ChangeEffect.LIVE,
-}
-"""Skutek zmiany każdego ustawienia (wymagania 8-10 z PRD)."""
 
 HEAT_TRANSFER_RANGE = SliderRange(2.0, HEAT_TRANSFER_MAX_W_M2K, False)
 """Zakres współczynnika przejmowania ciepła w W/(m^2 K), górę dodatkowo obcina liczba Biota."""

@@ -7,7 +7,7 @@ import numpy as np
 
 from heat2d.grid import Grid
 from heat2d.model import ErrorNorms, FrameResult, Material, PlateSettings, PowerBalance, SourceSettings
-from heat2d.settings import BIOT_LIMIT, HEAT_TRANSFER_MAX_W_M2K, SOURCE_SIZE_RANGE, SourceProfile
+from heat2d.settings import BIOT_LIMIT, SLIDERS, Range, SettingKey, SourceProfile
 
 
 @dataclass(frozen=True)
@@ -42,25 +42,30 @@ def academic_coefficients() -> PlateCoefficients:
 
 
 def max_heat_transfer(material: Material, thickness_m: float) -> float:
-    """Zwraca największy dopuszczalny współczynnik przejmowania ciepła dla materiału i grubości.
+    """Zwraca największe `h`, przy którym model cienkiej płytki jest ważny: góra suwaka albo granica Biota."""
+    biot_limit = BIOT_LIMIT * material.conductivity_through.value / thickness_m
+    return min(SLIDERS[SettingKey.HEAT_TRANSFER].high, biot_limit)
 
-    Górna granica to mniejsza z wartości: stały limit suwaka albo granica Biota `BIOT_LIMIT * k_poprzek / d`,
-    powyżej której model cienkiej płytki przestaje być ważny.
-    """
-    return min(HEAT_TRANSFER_MAX_W_M2K, BIOT_LIMIT * material.conductivity_through.value / thickness_m)
+
+def max_source_size(plate: PlateSettings) -> float:
+    """Zwraca największy bok źródła, które mieści się na płytce."""
+    return min(SLIDERS[SettingKey.SOURCE_SIZE].high, plate.width_m, plate.height_m)
+
+
+def source_center_range(size_m: float, side_m: float) -> Range:
+    """Zwraca położenia środka źródła wzdłuż boku płytki `side_m`, przy których źródło z niej nie wystaje."""
+    return Range(size_m / 2, side_m - size_m / 2)
 
 
 def fit_source_to_plate(source: SourceSettings, plate: PlateSettings) -> SourceSettings:
-    """Dociąga kwadratowe źródło tak, żeby w całości leżało na płytce.
-
-    Bok jest obcinany do `min(górna granica suwaka, szerokość, wysokość)`, a środek do przedziału
-    `[bok / 2, wymiar - bok / 2]` w każdym kierunku. Źródło, które już leży na płytce, wraca bez zmian.
-    """
-    size = min(source.size_m, SOURCE_SIZE_RANGE.high, plate.width_m, plate.height_m)
-    half = size / 2
-    center_x = min(max(source.center_x_m, half), plate.width_m - half)
-    center_y = min(max(source.center_y_m, half), plate.height_m - half)
-    return replace(source, size_m=size, center_x_m=center_x, center_y_m=center_y)
+    """Zmniejsza i przesuwa źródło tak, żeby w całości leżało na płytce."""
+    size = min(source.size_m, max_source_size(plate))
+    return replace(
+        source,
+        size_m=size,
+        center_x_m=source_center_range(size, plate.width_m).clip(source.center_x_m),
+        center_y_m=source_center_range(size, plate.height_m).clip(source.center_y_m),
+    )
 
 
 def source_power_w(source: SourceSettings, time_s: float) -> float:
