@@ -7,6 +7,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from enum import StrEnum, auto
 from pathlib import Path
+from typing import Literal
 
 
 class ScenarioKind(StrEnum):
@@ -75,6 +76,47 @@ class SettingKey(StrEnum):
     CYCLE_OFF = auto()
     HEATER_POWER = auto()
     HEATER_RADIUS = auto()
+
+
+@dataclass(frozen=True)
+class Range:
+    """Dolna i górna granica wartości, w SI."""
+
+    low: float
+    high: float
+
+
+@dataclass(frozen=True)
+class Unit:
+    """Jednostka z okna i z pliku konfiguracyjnego, `to_si` przelicza ją na SI."""
+
+    name: str
+    to_si: float = 1.0
+
+
+NO_UNIT = Unit("")
+CM = Unit("cm", 0.01)
+MM = Unit("mm", 0.001)
+SECOND = Unit("s")
+WATT = Unit("W")
+CELSIUS = Unit("C")
+
+type Section = Literal["scenario", "plate", "source", "heater"]
+
+
+@dataclass(frozen=True)
+class Slider:
+    """Wiersz tabeli `SLIDERS`: wszystko, co program wie o jednym suwaku."""
+
+    section: Section  # rekord, w którym leży wartość
+    field: str  # nazwa pola w tym rekordzie
+    label: str
+    low: float  # zakres w SI
+    high: float
+    toml_key: str
+    unit: Unit
+    decimals: int | None  # miejsca po przecinku, None to skala logarytmiczna i trzy cyfry znaczące
+    restarts: bool = False  # czy zmiana zaczyna symulację od nowa
 
 
 @dataclass(frozen=True)
@@ -258,3 +300,82 @@ TEMPO_RANGES: Mapping[ScenarioKind, SliderRange] = {
     ScenarioKind.HEATING_PLATE: _SI_TEMPO_RANGE,
 }
 """Zakres tempa animacji, czyli czasu fizycznego na klatkę, w każdym scenariuszu."""
+
+SLIDERS: Mapping[SettingKey, Slider] = {
+    SettingKey.TEMPO: Slider(
+        "scenario", "tempo", "Tempo (czas na klatkę)", 1e-3, 100.0, "tempo_s", SECOND, decimals=None
+    ),
+    SettingKey.GRID_NODES: Slider(
+        "scenario",
+        "grid_nodes",
+        "Siatka (węzły na dłuższym boku)",
+        20,
+        GRID_NODES_LIMIT_DEFAULT,
+        "grid_nodes",
+        NO_UNIT,
+        decimals=0,
+        restarts=True,
+    ),
+    SettingKey.TIME_STEP: Slider(
+        "scenario", "time_step", "Krok czasu dt", 1e-3, 10.0, "time_step_s", SECOND, decimals=None
+    ),
+    SettingKey.PLATE_WIDTH: Slider(
+        "plate", "width_m", "Szerokość", 0.02, 0.50, "plate_width_cm", CM, decimals=1, restarts=True
+    ),
+    SettingKey.PLATE_HEIGHT: Slider(
+        "plate", "height_m", "Wysokość", 0.02, 0.50, "plate_height_cm", CM, decimals=1, restarts=True
+    ),
+    SettingKey.THICKNESS: Slider("plate", "thickness_m", "Grubość d", 0.0002, 0.005, "thickness_mm", MM, decimals=2),
+    SettingKey.INITIAL_TEMPERATURE: Slider(
+        "plate", "initial_temperature_c", "Temp. początkowa", -20.0, 500.0, "initial_temperature_c", CELSIUS, decimals=0
+    ),
+    SettingKey.AMBIENT_TEMPERATURE: Slider(
+        "plate", "ambient_temperature_c", "Temp. otoczenia", -20.0, 50.0, "ambient_temperature_c", CELSIUS, decimals=1
+    ),
+    SettingKey.HEAT_TRANSFER: Slider(
+        "plate",
+        "heat_transfer_w_m2k",
+        "Przejmowanie ciepła h",
+        2.0,
+        100.0,
+        "heat_transfer_w_m2k",
+        Unit("W/(m^2 K)"),
+        decimals=1,
+    ),
+    SettingKey.SOURCE_POWER: Slider("source", "power_w", "Moc P", 0.1, 50.0, "source_power_w", WATT, decimals=None),
+    SettingKey.SOURCE_SIZE: Slider(
+        "source", "size_m", "Bok źródła", 0.005, 0.10, "source_size_cm", CM, decimals=1, restarts=True
+    ),
+    SettingKey.SOURCE_CENTER_X: Slider(
+        "source", "center_x_m", "Środek x", 0.0, 0.50, "source_center_x_cm", CM, decimals=1, restarts=True
+    ),
+    SettingKey.SOURCE_CENTER_Y: Slider(
+        "source", "center_y_m", "Środek y", 0.0, 0.50, "source_center_y_cm", CM, decimals=1, restarts=True
+    ),
+    SettingKey.CYCLE_ON: Slider("source", "cycle_on_s", "Czas włączenia", 1.0, 600.0, "cycle_on_s", SECOND, decimals=0),
+    SettingKey.CYCLE_OFF: Slider(
+        "source", "cycle_off_s", "Czas wyłączenia", 1.0, 600.0, "cycle_off_s", SECOND, decimals=0
+    ),
+    SettingKey.HEATER_POWER: Slider("heater", "power_w", "Moc nagrzewnicy", 1.0, 200.0, "power_w", WATT, decimals=None),
+    SettingKey.HEATER_RADIUS: Slider("heater", "radius_m", "Promień", 0.002, 0.030, "radius_mm", MM, decimals=1),
+}
+"""Wszystkie suwaki w kolejności z okna. Scenariusz, materiał i profil źródła to listy, więc ich tu nie ma.
+
+Górę `h` oraz bok i środek źródła ogranicza dodatkowo płytka, liczy to `SimulationSession.slider_range`.
+"""
+
+_ACADEMIC_RANGES = {
+    SettingKey.TEMPO: Range(1e-6, 1e-2),
+    SettingKey.GRID_NODES: Range(10, GRID_NODES_LIMIT_DEFAULT),
+    SettingKey.TIME_STEP: Range(1e-6, 1e-2),
+}
+
+
+def slider_range(key: SettingKey, scenario: ScenarioKind, full_grid: bool = False) -> Range:
+    """Zwraca zakres suwaka w scenariuszu, `full_grid` podnosi górę siatki do `GRID_NODES_FULL_LIMIT`."""
+    bounds = Range(SLIDERS[key].low, SLIDERS[key].high)
+    if scenario == ScenarioKind.ACADEMIC:
+        bounds = _ACADEMIC_RANGES.get(key, bounds)
+    if key == SettingKey.GRID_NODES and full_grid:
+        bounds = Range(bounds.low, GRID_NODES_FULL_LIMIT)
+    return bounds

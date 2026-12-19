@@ -22,31 +22,27 @@ from heat2d.model import (
 )
 from heat2d.physics import fit_source_to_plate, max_heat_transfer
 from heat2d.settings import (
-    AMBIENT_TEMPERATURE_RANGE,
-    CYCLE_RANGE,
-    GRID_NODES_LIMIT_DEFAULT,
-    GRID_NODES_MIN,
-    HEAT_TRANSFER_RANGE,
-    HEATER_POWER_RANGE,
-    HEATER_RADIUS_RANGE,
-    INITIAL_TEMPERATURE_RANGE,
-    PLATE_SIZE_RANGE,
-    SOURCE_POWER_RANGE,
-    SOURCE_SIZE_RANGE,
-    TEMPO_RANGES,
-    THICKNESS_RANGE,
-    TIME_STEP_RANGES,
+    NO_UNIT,
+    SLIDERS,
+    Range,
     ScenarioKind,
-    SliderRange,
+    Section,
+    SettingKey,
     SourceProfile,
+    Unit,
+    slider_range,
 )
 
-_CM = 0.01
-_MM = 0.001
 _ABSOLUTE_ZERO_C = -273.15
 
+
+def _slider_keys(*sections: Section) -> frozenset[str]:
+    """Klucze TOML suwaków z podanych sekcji tabeli `SLIDERS`."""
+    return frozenset(row.toml_key for row in SLIDERS.values() if row.section in sections)
+
+
 _TOP_KEYS = frozenset({"materials", "scenarios", "heater"})
-_HEATER_KEYS = frozenset({"power_w", "radius_mm"})
+_HEATER_KEYS = _slider_keys("heater")
 _MATERIAL_KEYS = frozenset(
     {
         "name",
@@ -60,32 +56,8 @@ _MATERIAL_KEYS = frozenset(
 )
 _SOURCED_KEYS = frozenset({"value", "source"})
 _ACADEMIC_KEYS = frozenset({"grid_nodes", "time_step", "tempo"})
-_PLATE_KEYS = frozenset(
-    {
-        "material",
-        "plate_width_cm",
-        "plate_height_cm",
-        "thickness_mm",
-        "initial_temperature_c",
-        "ambient_temperature_c",
-        "heat_transfer_w_m2k",
-        "grid_nodes",
-        "time_step_s",
-        "tempo_s",
-    },
-)
-_SOURCE_KEYS = frozenset(
-    {
-        "source_power_w",
-        "source_profile",
-        "source_size_cm",
-        "source_center_x_cm",
-        "source_center_y_cm",
-        "cycle_on_s",
-        "cycle_off_s",
-    }
-)
-_SOURCE_SCENARIOS = frozenset({ScenarioKind.HEATED_ELEMENT})
+_PLATE_KEYS = _slider_keys("scenario", "plate") | {"material"}
+_SOURCE_KEYS = _slider_keys("source") | {"source_profile"}
 
 
 class SimulationConfigError(ValueError):
@@ -105,15 +77,15 @@ def load_config(path: Path) -> SimulationConfig:
     Zgłasza `SimulationConfigError`, gdy pliku brak, gdy TOML ma błąd składni, gdy brakuje klucza albo jest klucz
     nieznany, gdy typ jest zły albo gdy wartość wychodzi poza dopuszczalny zakres.
     """
-    data = _fetch_toml(path)
+    data = _read_toml(path)
     _require_exact_keys(data, "", _TOP_KEYS)
-    materials = _build_materials(_require_table(data, "materials", ""))
-    scenarios = _build_scenarios(_require_table(data, "scenarios", ""), materials)
-    heater = _build_heater(_require_table(data, "heater", ""))
+    materials = _read_materials(_require_table(data, "materials", ""))
+    scenarios = _read_scenarios(_require_table(data, "scenarios", ""), materials)
+    heater = _read_heater(_require_table(data, "heater", ""))
     return SimulationConfig(materials=materials, scenarios=scenarios, heater=heater)
 
 
-def _fetch_toml(path: Path) -> dict[str, object]:
+def _read_toml(path: Path) -> dict[str, object]:
     """Czyta plik TOML, a brak pliku albo błąd składni zamienia na `SimulationConfigError` ze ścieżką pliku."""
     if not path.is_file():
         raise SimulationConfigError(str(path), None, "plik konfiguracyjny musi istnieć")
@@ -149,11 +121,6 @@ def _require_table(table: Mapping[str, object], key: str, prefix: str) -> Mappin
     return value
 
 
-def _format_bounds(bounds: SliderRange, factor: float, unit: str) -> str:
-    """Opisuje zakres w jednostkach pliku, np. `[2, 50] cm`."""
-    return f"[{bounds.low / factor:g}, {bounds.high / factor:g}]{' ' + unit if unit else ''}"
-
-
 def _read_number(table: Mapping[str, object], key: str, prefix: str) -> float:
     """Zwraca liczbę (`int` albo `float`, bez `bool`) spod klucza albo zgłasza błąd typu."""
     value = table[key]
@@ -162,16 +129,22 @@ def _read_number(table: Mapping[str, object], key: str, prefix: str) -> float:
     return float(value)
 
 
-def _read_in_range(
-    table: Mapping[str, object], key: str, prefix: str, bounds: SliderRange, factor: float = 1.0, unit: str = ""
-) -> float:
-    """Zwraca liczbę przeliczoną na SI (`wartość * factor`), sprawdzając, że leży w zakresie `bounds` podanym w SI."""
-    value = _read_number(table, key, prefix) * factor
+def _read_in_range(table: Mapping[str, object], key: str, prefix: str, bounds: Range, unit: Unit) -> float:
+    """Zwraca liczbę przeliczoną na SI, sprawdzając, że leży w zakresie `bounds`, a błąd podaje go w jednostce pliku."""
+    value = _read_number(table, key, prefix) * unit.to_si
     if not bounds.low <= value <= bounds.high:
-        raise SimulationConfigError(
-            _join(prefix, key), table[key], f"wartość w zakresie {_format_bounds(bounds, factor, unit)}"
-        )
+        allowed = f"[{bounds.low / unit.to_si:g}, {bounds.high / unit.to_si:g}] {unit.name}".rstrip()
+        raise SimulationConfigError(_join(prefix, key), table[key], f"wartość w zakresie {allowed}")
     return value
+
+
+def _read_sliders(table: Mapping[str, object], prefix: str, section: Section, *skip: SettingKey) -> dict[str, float]:
+    """Czyta wartości suwaków jednej sekcji oprócz `skip` i zwraca je pod nazwami pól rekordu."""
+    return {
+        row.field: _read_in_range(table, row.toml_key, prefix, Range(row.low, row.high), row.unit)
+        for key, row in SLIDERS.items()
+        if row.section == section and key not in skip
+    }
 
 
 def _read_text(table: Mapping[str, object], key: str, prefix: str) -> str:
@@ -202,13 +175,13 @@ def _read_sourced(table: Mapping[str, object], key: str, prefix: str, minimum: f
     return SourcedValue(value=value, source=_read_text(entry, "source", path))
 
 
-def _build_materials(table: Mapping[str, object]) -> dict[str, Material]:
-    """Buduje tabelę materiałów, klucz sekcji TOML staje się kluczem materiału."""
-    return {key: _build_material(key, _require_table(table, key, "materials")) for key in table}
+def _read_materials(table: Mapping[str, object]) -> dict[str, Material]:
+    """Czyta tabelę materiałów, klucz sekcji TOML staje się kluczem materiału."""
+    return {key: _read_material(key, _require_table(table, key, "materials")) for key in table}
 
 
-def _build_material(key: str, table: Mapping[str, object]) -> Material:
-    """Buduje jeden materiał: stałe muszą być dodatnie, a temperatura graniczna powyżej zera bezwzględnego."""
+def _read_material(key: str, table: Mapping[str, object]) -> Material:
+    """Czyta jeden materiał: stałe muszą być dodatnie, a temperatura graniczna powyżej zera bezwzględnego."""
     prefix = f"materials.{key}"
     _require_exact_keys(table, prefix, _MATERIAL_KEYS)
     return Material(
@@ -223,121 +196,95 @@ def _build_material(key: str, table: Mapping[str, object]) -> Material:
     )
 
 
-def _build_scenarios(
+def _read_scenarios(
     table: Mapping[str, object], materials: Mapping[str, Material]
 ) -> dict[ScenarioKind, ScenarioSettings]:
-    """Buduje ustawienia startowe czterech scenariuszy, każdy musi wystąpić dokładnie raz."""
+    """Czyta ustawienia startowe czterech scenariuszy, każdy musi wystąpić dokładnie raz."""
     _require_exact_keys(table, "scenarios", frozenset(kind.value for kind in ScenarioKind))
     scenarios: dict[ScenarioKind, ScenarioSettings] = {}
     for kind in ScenarioKind:
         section = _require_table(table, kind.value, "scenarios")
         if kind == ScenarioKind.ACADEMIC:
-            scenarios[kind] = _build_academic(section)
+            scenarios[kind] = _read_academic(section)
         else:
-            scenarios[kind] = _build_si_scenario(kind, section, materials)
+            scenarios[kind] = _read_si_scenario(kind, section, materials)
     return scenarios
 
 
 def _read_grid_nodes(table: Mapping[str, object], prefix: str, kind: ScenarioKind) -> int:
-    """Zwraca liczbę węzłów na dłuższym boku: liczbę całkowitą od minimum scenariusza do domyślnego limitu siatki."""
+    """Zwraca liczbę węzłów na dłuższym boku, w pliku najwyżej do domyślnego limitu siatki."""
     value = table["grid_nodes"]
     if isinstance(value, bool) or not isinstance(value, int):
         raise SimulationConfigError(_join(prefix, "grid_nodes"), value, "liczba całkowita")
-    if not GRID_NODES_MIN[kind] <= value <= GRID_NODES_LIMIT_DEFAULT:
-        raise SimulationConfigError(
-            _join(prefix, "grid_nodes"),
-            value,
-            f"wartość w zakresie [{GRID_NODES_MIN[kind]}, {GRID_NODES_LIMIT_DEFAULT}]",
-        )
-    return value
+    return round(_read_in_range(table, "grid_nodes", prefix, slider_range(SettingKey.GRID_NODES, kind), NO_UNIT))
 
 
-def _build_academic(table: Mapping[str, object]) -> ScenarioSettings:
-    """Buduje bezwymiarowy scenariusz akademicki: siatka, krok czasu i tempo."""
+def _read_academic(table: Mapping[str, object]) -> ScenarioSettings:
+    """Czyta bezwymiarowy scenariusz akademicki, jego klucze nie mają końcówki `_s`."""
     prefix = "scenarios.academic"
     kind = ScenarioKind.ACADEMIC
     _require_exact_keys(table, prefix, _ACADEMIC_KEYS)
     return ScenarioSettings(
         kind=kind,
         grid_nodes=_read_grid_nodes(table, prefix, kind),
-        time_step=_read_in_range(table, "time_step", prefix, TIME_STEP_RANGES[kind]),
-        tempo=_read_in_range(table, "tempo", prefix, TEMPO_RANGES[kind]),
+        time_step=_read_in_range(table, "time_step", prefix, slider_range(SettingKey.TIME_STEP, kind), NO_UNIT),
+        tempo=_read_in_range(table, "tempo", prefix, slider_range(SettingKey.TEMPO, kind), NO_UNIT),
         plate=None,
         source=None,
     )
 
 
-def _build_si_scenario(
+def _read_si_scenario(
     kind: ScenarioKind, table: Mapping[str, object], materials: Mapping[str, Material]
 ) -> ScenarioSettings:
-    """Buduje scenariusz SI z płytką, a w elemencie z grzaniem także ze źródłem."""
+    """Czyta scenariusz SI z płytką, a w elemencie z grzaniem także ze źródłem."""
     prefix = f"scenarios.{kind.value}"
-    has_source = kind in _SOURCE_SCENARIOS
+    has_source = kind == ScenarioKind.HEATED_ELEMENT
     _require_exact_keys(table, prefix, _PLATE_KEYS | _SOURCE_KEYS if has_source else _PLATE_KEYS)
-    plate = _build_plate(table, prefix, materials)
+    plate = _read_plate(table, prefix, materials)
     return ScenarioSettings(
         kind=kind,
         grid_nodes=_read_grid_nodes(table, prefix, kind),
-        time_step=_read_in_range(table, "time_step_s", prefix, TIME_STEP_RANGES[kind], unit="s"),
-        tempo=_read_in_range(table, "tempo_s", prefix, TEMPO_RANGES[kind], unit="s"),
+        **_read_sliders(table, prefix, "scenario", SettingKey.GRID_NODES),
         plate=plate,
-        source=_build_source(table, prefix, plate) if has_source else None,
+        source=_read_source(table, prefix, plate) if has_source else None,
     )
 
 
-def _build_plate(table: Mapping[str, object], prefix: str, materials: Mapping[str, Material]) -> PlateSettings:
-    """Buduje płytkę, a współczynnik przejmowania ciepła sprawdza z granicą Biota dla jej materiału i grubości."""
+def _read_plate(table: Mapping[str, object], prefix: str, materials: Mapping[str, Material]) -> PlateSettings:
+    """Czyta płytkę, a `h` sprawdza z granicą Biota dla jej materiału i grubości."""
     material_key = _read_text(table, "material", prefix)
     if material_key not in materials:
         raise SimulationConfigError(
             _join(prefix, "material"), material_key, f"materiał z sekcji materials: {', '.join(materials)}"
         )
-    thickness = _read_in_range(table, "thickness_mm", prefix, THICKNESS_RANGE, _MM, "mm")
-    heat_transfer_max = max_heat_transfer(materials[material_key], thickness)
-    heat_transfer_bounds = SliderRange(HEAT_TRANSFER_RANGE.low, heat_transfer_max, HEAT_TRANSFER_RANGE.log_scale)
-    return PlateSettings(
-        material_key=material_key,
-        width_m=_read_in_range(table, "plate_width_cm", prefix, PLATE_SIZE_RANGE, _CM, "cm"),
-        height_m=_read_in_range(table, "plate_height_cm", prefix, PLATE_SIZE_RANGE, _CM, "cm"),
-        thickness_m=thickness,
-        initial_temperature_c=_read_in_range(
-            table, "initial_temperature_c", prefix, INITIAL_TEMPERATURE_RANGE, unit="C"
-        ),
-        ambient_temperature_c=_read_in_range(
-            table, "ambient_temperature_c", prefix, AMBIENT_TEMPERATURE_RANGE, unit="C"
-        ),
-        heat_transfer_w_m2k=_read_in_range(
-            table, "heat_transfer_w_m2k", prefix, heat_transfer_bounds, unit="W/(m^2 K), góra z liczby Biota"
-        ),
-    )
+    values = _read_sliders(table, prefix, "plate", SettingKey.HEAT_TRANSFER)
+    row = SLIDERS[SettingKey.HEAT_TRANSFER]
+    bounds = Range(row.low, max_heat_transfer(materials[material_key], values["thickness_m"]))
+    unit = Unit(f"{row.unit.name}, góra z liczby Biota")
+    heat_transfer = _read_in_range(table, row.toml_key, prefix, bounds, unit)
+    return PlateSettings(material_key=material_key, heat_transfer_w_m2k=heat_transfer, **values)
 
 
-def _build_source(table: Mapping[str, object], prefix: str, plate: PlateSettings) -> SourceSettings:
-    """Buduje źródło elementu i sprawdza, że leży w całości na płytce."""
+def _read_source(table: Mapping[str, object], prefix: str, plate: PlateSettings) -> SourceSettings:
+    """Czyta źródło elementu i sprawdza, że leży w całości na płytce."""
+    center_x, center_y = SLIDERS[SettingKey.SOURCE_CENTER_X], SLIDERS[SettingKey.SOURCE_CENTER_Y]
     source = SourceSettings(
-        power_w=_read_in_range(table, "source_power_w", prefix, SOURCE_POWER_RANGE, unit="W"),
         profile=_read_choice(table, "source_profile", prefix, SourceProfile),
-        size_m=_read_in_range(table, "source_size_cm", prefix, SOURCE_SIZE_RANGE, _CM, "cm"),
-        center_x_m=_read_number(table, "source_center_x_cm", prefix) * _CM,
-        center_y_m=_read_number(table, "source_center_y_cm", prefix) * _CM,
-        cycle_on_s=_read_in_range(table, "cycle_on_s", prefix, CYCLE_RANGE, unit="s"),
-        cycle_off_s=_read_in_range(table, "cycle_off_s", prefix, CYCLE_RANGE, unit="s"),
+        center_x_m=_read_number(table, center_x.toml_key, prefix) * center_x.unit.to_si,
+        center_y_m=_read_number(table, center_y.toml_key, prefix) * center_y.unit.to_si,
+        **_read_sliders(table, prefix, "source", SettingKey.SOURCE_CENTER_X, SettingKey.SOURCE_CENTER_Y),
     )
     fitted = fit_source_to_plate(source, plate)
-    for key, given, allowed in (
-        ("source_size_cm", source.size_m, fitted.size_m),
-        ("source_center_x_cm", source.center_x_m, fitted.center_x_m),
-        ("source_center_y_cm", source.center_y_m, fitted.center_y_m),
-    ):
-        if given != allowed:
-            raise SimulationConfigError(_join(prefix, key), table[key], "źródło musi leżeć w całości na płytce")
+    for row in (SLIDERS[SettingKey.SOURCE_SIZE], center_x, center_y):
+        if getattr(source, row.field) != getattr(fitted, row.field):
+            raise SimulationConfigError(
+                _join(prefix, row.toml_key), table[row.toml_key], "źródło musi leżeć w całości na płytce"
+            )
     return source
 
 
-def _build_heater(table: Mapping[str, object]) -> HeaterSettings:
-    """Buduje ustawienia startowe nagrzewnicy."""
+def _read_heater(table: Mapping[str, object]) -> HeaterSettings:
+    """Czyta ustawienia startowe nagrzewnicy."""
     _require_exact_keys(table, "heater", _HEATER_KEYS)
-    return HeaterSettings(
-        power_w=_read_in_range(table, "power_w", "heater", HEATER_POWER_RANGE, unit="W"),
-        radius_m=_read_in_range(table, "radius_mm", "heater", HEATER_RADIUS_RANGE, _MM, "mm"),
-    )
+    return HeaterSettings(**_read_sliders(table, "heater", "heater"))
