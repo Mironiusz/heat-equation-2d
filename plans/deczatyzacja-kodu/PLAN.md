@@ -48,6 +48,8 @@ Decyzje autorów są w `SHAPE.md` i `PRD.md`. Poniższe podjął agent, a autorz
 
 Każdy etap to gałąź od aktualnego `main` i jeden pull request. Każdy commit osobno przechodzi `make check`. Następny etap zaczyna się po scaleniu poprzedniego.
 
+Zmiana z 2026-12-19, decyzja Jakuba: następny etap może ruszyć przed scaleniem, na osobnej gałęzi odbitej od gałęzi poprzedniego. Pull requesty scalamy dalej po kolei, a poprawki z czytania wcześniejszego etapu trzeba potem wciągnąć do późniejszych gałęzi.
+
 ### Przygotowanie
 
 1. Ustalenia z Rafałem (Otwarte pytania).
@@ -272,7 +274,7 @@ Pull request scala się, gdy obaj autorzy go przeczytali. Przy każdym pliku czy
 | -------------- | -------------------------------------------------------------------------------- |
 | Przygotowanie  | wzorzec, dane filmów i FPS z `main` zapisane 2026-12-19                          |
 | 1 pliki        | zrobione 2026-12-19, wszystkie porównania bez różnic, czeka na przeczytanie      |
-| 2 ustawienia   | nie zaczęte                                                                      |
+| 2 ustawienia   | zrobione 2026-12-19 na gałęzi od etapu 1, porównania bez różnic, nieprzeczytane  |
 | 3 solver       | nie zaczęte                                                                      |
 | 4 opisy        | nie zaczęte                                                                      |
 | 5 dokumenty    | nie zaczęte                                                                      |
