@@ -38,48 +38,37 @@ def operator_1d(coordinates: np.ndarray, robin_ratio: float, dirichlet: bool) ->
 
 
 class CrankNicolsonSolver:
-    """Wykonuje kroki Cranka-Nicolsona dla jednej siatki, jednych współczynników i jednego kroku czasu.
+    """Kroki Cranka-Nicolsona dla jednej siatki, jednych współczynników i jednego kroku czasu.
 
-    Zmiana siatki, współczynników albo kroku czasu wymaga zbudowania nowego solvera przez `build_crank_nicolson_solver`.
     Przy warunku Dirichleta solver liczy tylko węzły wnętrza, a brzeg zostaje równy 0.
     """
 
-    def __init__(
-        self,
-        grid: Grid,
-        coefficients: PlateCoefficients,
-        time_step: float,
-        stiffness_x: np.ndarray,
-        stiffness_y: np.ndarray,
-        weights_x: np.ndarray,
-        weights_y: np.ndarray,
-        vectors_x: np.ndarray,
-        vectors_y: np.ndarray,
-        diagonal: np.ndarray,
-    ) -> None:
-        """Zapamiętuje rozkład układu przygotowany przez `build_crank_nicolson_solver` i stałe części prawej strony.
-
-        Współczynniki przy przewodzeniu są od razu przemnożone przez `-dt/2 * k d` i wagi drugiego kierunku,
-        a człon otoczenia przez `dt`, żeby krok robił jak najmniej przebiegów po dużych tablicach.
-        """
+    def __init__(self, grid: Grid, coefficients: PlateCoefficients, time_step: float) -> None:
+        """Rozkłada układ na problemy własne 1D i liczy z góry wszystko, co nie zmienia się między krokami."""
         self._dirichlet = grid.dirichlet
         self._shape = grid.shape
         self._half_step = time_step / 2
-        conduction_scale = -time_step / 2 * coefficients.conductance
+
+        robin_ratio = coefficients.edge_loss / coefficients.conductance
+        weights_x, stiffness_x = operator_1d(grid.x_m, robin_ratio, grid.dirichlet)
+        weights_y, stiffness_y = operator_1d(grid.y_m, robin_ratio, grid.dirichlet)
+        values_x, self._vectors_x = scipy.linalg.eigh(stiffness_x, np.diag(weights_x))
+        values_y, self._vectors_y = scipy.linalg.eigh(stiffness_y, np.diag(weights_y))
+
+        # układ w bazie wektorów własnych jest przekątną D = (C + dt/2 * 2h) + dt/2 * k d * (lambda_x[i] + lambda_y[j])
+        implicit_mass = coefficients.heat_capacity + self._half_step * coefficients.surface_loss
+        half_conductance = self._half_step * coefficients.conductance
+        self._diagonal = implicit_mass + half_conductance * (values_x[:, None] + values_y[None, :])
+
+        # części prawej strony (M - dt/2 * K) u + dt * (2h * w + h d * l) * T_ot
         self._sparse_stiffness_x = scipy.sparse.csr_array(stiffness_x)
         self._stiffness_y = stiffness_y
-        self._conduction_y = conduction_scale * weights_y[None, :]
-        self._conduction_x = conduction_scale * weights_x[:, None]
-        self._explicit_mass = (coefficients.heat_capacity - time_step / 2 * coefficients.surface_loss) * np.outer(
-            weights_x, weights_y
-        )
-        ambient_power = (
-            coefficients.surface_loss * grid.area_weights + coefficients.edge_loss * grid.edge_lengths
-        ) * coefficients.ambient_c
-        self._ambient_forcing = time_step * ambient_power
-        self._vectors_x = vectors_x
-        self._vectors_y = vectors_y
-        self._diagonal = diagonal
+        self._conduction_y = -half_conductance * weights_y[None, :]
+        self._conduction_x = -half_conductance * weights_x[:, None]
+        explicit_mass = coefficients.heat_capacity - self._half_step * coefficients.surface_loss
+        self._explicit_mass = explicit_mass * np.outer(weights_x, weights_y)
+        loss = coefficients.surface_loss * grid.area_weights + coefficients.edge_loss * grid.edge_lengths
+        self._ambient_forcing = time_step * (loss * coefficients.ambient_c)
 
     def advance(self, field: np.ndarray, power_start: np.ndarray, power_end: np.ndarray) -> np.ndarray:
         """Wykonuje jeden krok czasu i zwraca nowe pole temperatury.
@@ -115,29 +104,3 @@ class CrankNicolsonSolver:
         modal = self._vectors_x.T @ right @ self._vectors_y
         modal /= self._diagonal
         return self._vectors_x @ modal @ self._vectors_y.T
-
-
-def build_crank_nicolson_solver(grid: Grid, coefficients: PlateCoefficients, time_step: float) -> CrankNicolsonSolver:
-    """Przygotowuje solver: operatory 1D, uogólnione problemy własne i przekątną układu w bazie własnej.
-
-    Przekątna to `D = (C + dt/2 * 2h) + dt/2 * k d * (lambda_x[i] + lambda_y[j])`.
-    """
-    robin_ratio = coefficients.edge_loss / coefficients.conductance
-    weights_x, stiffness_x = operator_1d(grid.x_m, robin_ratio, grid.dirichlet)
-    weights_y, stiffness_y = operator_1d(grid.y_m, robin_ratio, grid.dirichlet)
-    values_x, vectors_x = scipy.linalg.eigh(stiffness_x, np.diag(weights_x))
-    values_y, vectors_y = scipy.linalg.eigh(stiffness_y, np.diag(weights_y))
-    implicit_mass = coefficients.heat_capacity + time_step / 2 * coefficients.surface_loss
-    diagonal = implicit_mass + time_step / 2 * coefficients.conductance * (values_x[:, None] + values_y[None, :])
-    return CrankNicolsonSolver(
-        grid=grid,
-        coefficients=coefficients,
-        time_step=time_step,
-        stiffness_x=stiffness_x,
-        stiffness_y=stiffness_y,
-        weights_x=weights_x,
-        weights_y=weights_y,
-        vectors_x=vectors_x,
-        vectors_y=vectors_y,
-        diagonal=diagonal,
-    )

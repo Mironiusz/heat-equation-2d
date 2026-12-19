@@ -8,7 +8,7 @@ import scipy.sparse.linalg
 from heat2d.grid import Grid, build_grid
 from heat2d.model import PlateSettings, SimulationConfig
 from heat2d.physics import PlateCoefficients, academic_coefficients, plate_coefficients
-from heat2d.solver import build_crank_nicolson_solver, operator_1d
+from heat2d.solver import CrankNicolsonSolver, operator_1d
 
 _TOLERANCE = 1e-10
 
@@ -61,7 +61,7 @@ def test_robin_step_matches_sparse_lu_on_rectangular_plate(simulation_config: Si
     field = 20.0 + 30.0 * generator.random(grid.shape)
     power_start = generator.random(grid.shape) * 1e-3
     power_end = generator.random(grid.shape) * 1e-3
-    solver = build_crank_nicolson_solver(grid, coefficients, 0.5)
+    solver = CrankNicolsonSolver(grid, coefficients, 0.5)
     actual = solver.advance(field, power_start, power_end)
     assert (
         _relative_difference(actual, _reference_step(grid, coefficients, 0.5, field, power_start, power_end))
@@ -76,7 +76,7 @@ def test_dirichlet_step_matches_sparse_lu_and_keeps_boundary_zero() -> None:
     field = np.zeros(grid.shape)
     field[1:-1, 1:-1] = np.random.default_rng(3).random((31, 31))
     zero_power = np.zeros(grid.shape)
-    solver = build_crank_nicolson_solver(grid, coefficients, 1e-3)
+    solver = CrankNicolsonSolver(grid, coefficients, 1e-3)
     actual = solver.advance(field, zero_power, zero_power)
     assert (
         _relative_difference(actual, _reference_step(grid, coefficients, 1e-3, field, zero_power, zero_power))
@@ -90,7 +90,7 @@ def test_advance_does_not_modify_inputs(simulation_config: SimulationConfig) -> 
     """Krok zwraca nowe pole i nie zmienia tablic wejściowych."""
     plate = PlateSettings("copper", 0.05, 0.05, 0.002, 20.0, 20.0, 10.0)
     grid = build_grid(plate.width_m, plate.height_m, 11, False)
-    solver = build_crank_nicolson_solver(grid, plate_coefficients(simulation_config.materials["copper"], plate), 0.1)
+    solver = CrankNicolsonSolver(grid, plate_coefficients(simulation_config.materials["copper"], plate), 0.1)
     field = np.full(grid.shape, 50.0)
     power = np.ones(grid.shape)
     solver.advance(field, power, power)

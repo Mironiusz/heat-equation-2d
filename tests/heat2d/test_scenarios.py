@@ -18,7 +18,7 @@ from heat2d.physics import (
 )
 from heat2d.settings import ScenarioKind, SettingKey, SourceProfile
 from heat2d.simulation import SimulationSession
-from heat2d.solver import build_crank_nicolson_solver
+from heat2d.solver import CrankNicolsonSolver
 
 _IDLE_HEATER = HeaterInput(False, 0.0, 0.0)
 _CONVERGENCE_GRIDS = (17, 33, 65, 129)
@@ -37,7 +37,7 @@ def _academic_error(grid_nodes: int) -> ErrorNorms:
     grid = build_grid(1.0, 1.0, grid_nodes, True)
     time_step = grid.spacing_x / 4
     steps = round(_CONVERGENCE_TIME / time_step)
-    solver = build_crank_nicolson_solver(grid, academic_coefficients(), time_step)
+    solver = CrankNicolsonSolver(grid, academic_coefficients(), time_step)
     field = np.outer(np.sin(math.pi * grid.x_m), np.sin(math.pi * grid.y_m))
     zero = np.zeros(grid.shape)
     for _ in range(steps):

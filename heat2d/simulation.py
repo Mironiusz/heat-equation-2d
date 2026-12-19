@@ -48,7 +48,7 @@ from heat2d.settings import (
     SourceProfile,
     slider_range,
 )
-from heat2d.solver import CrankNicolsonSolver, build_crank_nicolson_solver
+from heat2d.solver import CrankNicolsonSolver
 
 ACADEMIC_COLOR_RANGE = ColorRange(0.0, 1.0)
 """Stała skala kolorów scenariusza akademickiego."""
@@ -354,9 +354,7 @@ class SimulationSession:
         """Przebudowuje współczynniki i solver dla bieżącej siatki, bez ruszania pola i czasu."""
         self._coefficients = self._current_coefficients()
         self._solver_time_step = self.settings.time_step
-        self._solver: CrankNicolsonSolver = build_crank_nicolson_solver(
-            self._grid, self._coefficients, self._solver_time_step
-        )
+        self._solver = CrankNicolsonSolver(self._grid, self._coefficients, self._solver_time_step)
 
     def _heater_power(self, heater: HeaterInput) -> np.ndarray:
         """Zwraca moc nagrzewnicy na węzłach w tej klatce, zero poza trybem nagrzewnicy albo bez wciśniętego przycisku."""
