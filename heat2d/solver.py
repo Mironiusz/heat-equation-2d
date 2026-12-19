@@ -5,8 +5,8 @@ Równanie węzłowe cienkiej płytki:
 gdzie `K = K_x (x) W_y + W_x (x) K_y` to operator samego przewodzenia. Solver dokleja do niego człon
 krawędziowy `h d * l_i * u_i` jako warunek Robina (`h / k` na końcach przekątnych `K_x` i `K_y`), a część
 `h d * l_i * T_ot` przenosi na prawą stronę. Operator jest separowalny, więc układ Cranka-Nicolsona rozkłada się
-na dwa uogólnione problemy własne 1D `K_x V_x = W_x V_x Lambda_x` (i to samo w y), a każdy krok to cztery
-mnożenia macierzy gęstych.
+na dwa uogólnione problemy własne 1D `K_x V_x = W_x V_x Lambda_x` (i to samo w y),
+a rozwiązanie w każdym kroku to cztery mnożenia macierzy gęstych.
 """
 
 import numpy as np
@@ -18,12 +18,8 @@ from heat2d.physics import PlateCoefficients
 
 
 def operator_1d(coordinates: np.ndarray, robin_ratio: float, dirichlet: bool) -> tuple[np.ndarray, np.ndarray]:
-    """Buduje wagi trapezowe i gęstą trójdiagonalną macierz sztywności 1D na węzłach `coordinates`.
-
-    Macierz ma `1/dx` na sąsiadach (ze znakiem minus) i sumę tych wartości na przekątnej. Przy warunku Robina
-    `robin_ratio = h / k` jest dodawane na obu końcach. Przy warunku Dirichleta zwracane są tylko węzły wewnętrzne,
-    a `robin_ratio` nie ma znaczenia.
-    """
+    """Wagi trapezowe i macierz sztywności 1D. Przy warunku Dirichleta tylko dla węzłów wnętrza,
+    a bez niego z warunkiem Robina `robin_ratio = h / k` na obu końcach."""
     inverse_gaps = 1.0 / np.diff(coordinates)
     main = np.zeros(coordinates.size)
     main[:-1] += inverse_gaps
@@ -38,13 +34,10 @@ def operator_1d(coordinates: np.ndarray, robin_ratio: float, dirichlet: bool) ->
 
 
 class CrankNicolsonSolver:
-    """Kroki Cranka-Nicolsona dla jednej siatki, jednych współczynników i jednego kroku czasu.
-
-    Przy warunku Dirichleta solver liczy tylko węzły wnętrza, a brzeg zostaje równy 0.
-    """
+    """Kroki dla jednej siatki, jednych współczynników i jednego kroku czasu. Po ich zmianie trzeba nowego solvera."""
 
     def __init__(self, grid: Grid, coefficients: PlateCoefficients, time_step: float) -> None:
-        """Rozkłada układ na problemy własne 1D i liczy z góry wszystko, co nie zmienia się między krokami."""
+        """Liczy z góry wszystko, co nie zmienia się między krokami."""
         self._dirichlet = grid.dirichlet
         self._shape = grid.shape
         self._half_step = time_step / 2
@@ -71,12 +64,7 @@ class CrankNicolsonSolver:
         self._ambient_forcing = time_step * (loss * coefficients.ambient_c)
 
     def advance(self, field: np.ndarray, power_start: np.ndarray, power_end: np.ndarray) -> np.ndarray:
-        """Wykonuje jeden krok czasu i zwraca nowe pole temperatury.
-
-        `power_start` i `power_end` to moc w W na węzeł na początku i na końcu kroku. Prawa strona to
-        `(M - dt/2 * K) u + dt * ((p_start + p_end) / 2 + (2h * w + h d * l) * T_ot)`, a rozwiązanie
-        `V_x [(V_x^T R V_y) / D] V_y^T`. Wejściowe tablice nie są modyfikowane.
-        """
+        """Zwraca nowe pole. Moce są w W na węzeł, na początku i na końcu kroku."""
         forcing = np.add(power_start, power_end)
         forcing *= self._half_step
         forcing += self._ambient_forcing
@@ -88,11 +76,8 @@ class CrankNicolsonSolver:
         return self._solve(field, forcing)
 
     def _solve(self, field: np.ndarray, forcing: np.ndarray) -> np.ndarray:
-        """Składa prawą stronę na węzłach liczonych przez solver i rozwiązuje układ w bazie wektorów własnych.
-
-        Mnożenie przez `K_x` idzie przez macierz rzadką, a przez `K_y` z prawej przez BLAS na macierzy gęstej,
-        bo tak oba kierunki są najtańsze. Operacje są robione w miejscu, żeby nie tworzyć zbędnych kopii pola.
-        """
+        """Mnożenie przez `K_x` jest szybsze na macierzy rzadkiej, a przez `K_y` z prawej strony na gęstej.
+        Działania w miejscu oszczędzają kopie pola."""
         right = self._sparse_stiffness_x @ field
         right *= self._conduction_y
         work = field @ self._stiffness_y

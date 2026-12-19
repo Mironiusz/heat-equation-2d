@@ -1,7 +1,4 @@
-"""Wyliczenia, stałe i tabela suwaków `SLIDERS`.
-
-Wartości startowe scenariuszy i tabela materiałów nie leżą tutaj, tylko w `config/simulation.toml`.
-"""
+"""Stałe i tabela suwaków. Wartości startowe i materiały są w `config/simulation.toml`."""
 
 from collections.abc import Mapping
 from dataclasses import dataclass
@@ -11,7 +8,7 @@ from typing import Literal
 
 
 class ScenarioKind(StrEnum):
-    """Rodzaj scenariusza symulacji, wartość jest kluczem sekcji w pliku konfiguracyjnym."""
+    """Wartość jest nazwą sekcji w pliku konfiguracyjnym."""
 
     ACADEMIC = "academic"
     COOLING = "cooling"
@@ -20,21 +17,17 @@ class ScenarioKind(StrEnum):
 
 
 class SourceProfile(StrEnum):
-    """Profil mocy źródła elementu: stała moc albo cykl włącz/wyłącz."""
-
     CONSTANT = "constant"
     CYCLE = "cycle"
 
 
 class ColorScaleMode(StrEnum):
-    """Tryb skali kolorów mapy ciepła i wysokości powierzchni 3D."""
-
     FIXED = "stala"
     AUTO = "automatyczna"
 
 
 class BalanceCurve(StrEnum):
-    """Krzywa wykresu bilansu mocy, kolejność wyliczenia to kolejność checkboxów, legendy i etykiety wartości."""
+    """Kolejność jak w checkboxach, legendzie i etykiecie nad wykresem."""
 
     SUPPLIED = "supplied"
     SOURCE = "source"
@@ -46,8 +39,6 @@ class BalanceCurve(StrEnum):
 
 
 class SettingKey(StrEnum):
-    """Ustawienie, które użytkownik może zmienić w trakcie animacji."""
-
     SCENARIO = auto()
     MATERIAL = auto()
     GRID_NODES = auto()
@@ -72,19 +63,18 @@ class SettingKey(StrEnum):
 
 @dataclass(frozen=True)
 class Range:
-    """Dolna i górna granica wartości, w SI."""
+    """Granice w SI."""
 
     low: float
     high: float
 
     def clip(self, value: float) -> float:
-        """Zwraca wartość obciętą do zakresu."""
         return min(max(value, self.low), self.high)
 
 
 @dataclass(frozen=True)
 class Unit:
-    """Jednostka z okna i z pliku konfiguracyjnego, `to_si` przelicza ją na SI."""
+    """`to_si` przelicza wartość z tej jednostki na SI."""
 
     name: str
     to_si: float = 1.0
@@ -102,7 +92,7 @@ type Section = Literal["scenario", "plate", "source", "heater"]
 
 @dataclass(frozen=True)
 class Slider:
-    """Wiersz tabeli `SLIDERS`: wszystko, co program wie o jednym suwaku."""
+    """Wiersz tabeli `SLIDERS`."""
 
     section: Section  # rekord, w którym leży wartość
     field: str  # nazwa pola w tym rekordzie
@@ -116,22 +106,12 @@ class Slider:
 
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-"""Korzeń repozytorium, liczony od położenia pakietu."""
-
 DEFAULT_CONFIG_PATH = REPO_ROOT / "config" / "simulation.toml"
-"""Plik konfiguracyjny z tabelą materiałów i wartościami startowymi scenariuszy."""
-
 OUTPUT_DIR = REPO_ROOT / "output"
-"""Katalog eksportu PNG, ignorowany przez git i zakładany przy pierwszym zapisie."""
 
 ACADEMIC_SIDE = 1.0
-"""Bok bezwymiarowego kwadratu scenariusza akademickiego."""
-
 STARTUP_SCENARIO = ScenarioKind.HEATING_PLATE
-"""Scenariusz aktywny po uruchomieniu aplikacji."""
-
 HEATER_SCENARIOS = frozenset({ScenarioKind.COOLING, ScenarioKind.HEATED_ELEMENT, ScenarioKind.HEATING_PLATE})
-"""Scenariusze, w których działa nagrzewnica."""
 
 SCENARIO_LABELS: Mapping[ScenarioKind, str] = {
     ScenarioKind.ACADEMIC: "Akademicki",
@@ -139,7 +119,6 @@ SCENARIO_LABELS: Mapping[ScenarioKind, str] = {
     ScenarioKind.HEATED_ELEMENT: "Element z grzaniem",
     ScenarioKind.HEATING_PLATE: "Płytka do grzania",
 }
-"""Polskie nazwy scenariuszy pokazywane w interfejsie."""
 
 BALANCE_CURVE_LABELS: Mapping[BalanceCurve, str] = {
     BalanceCurve.SUPPLIED: "Dostarczona",
@@ -150,58 +129,48 @@ BALANCE_CURVE_LABELS: Mapping[BalanceCurve, str] = {
     BalanceCurve.EDGES: "Przez krawędzie",
     BalanceCurve.ENERGY_RATE: "dE/dt",
 }
-"""Polskie nazwy krzywych wykresu bilansu mocy w checkboxach, legendzie i etykiecie wartości."""
 
 BALANCE_CURVES_AT_START = frozenset({BalanceCurve.SUPPLIED, BalanceCurve.LOST})
-"""Krzywe bilansu widoczne po uruchomieniu aplikacji."""
 
+# około 60 klatek na sekundę
 FRAME_INTERVAL_MS = 16
-"""Najkrótszy odstęp między początkami klatek w ms (około 60 FPS), timer typu `Qt.TimerType.PreciseTimer`."""
 
+# oba limity siatki to liczba węzłów na dłuższym boku płytki
 GRID_NODES_LIMIT_DEFAULT = 200
-"""Domyślny limit siatki: najwyżej tyle węzłów na dłuższym boku płytki."""
 
+# Największa siatka (co 50 węzłów), przy której okno trzyma 30 FPS. Pomiar tools/measure_frame_rate.py
+# z 2026-12-15 na Linuksie z monitorem 144 Hz, mediany: 700 węzłów 36.9 FPS, 750 węzłów 33.0, 800 węzłów 29.6.
+# Pomiar z 2026-12-10 na Windowsie z monitorem 120 Hz też dał 750. Na innym komputerze może być inaczej.
 GRID_NODES_FULL_LIMIT = 750
-"""Pełny limit siatki (węzły na dłuższym boku): największe N co 50, przy którym okno trzyma co najmniej 30 FPS.
 
-Pomiar `tools/measure_frame_rate.py` z 2026-12-15 (Linux z Waylandem, monitor 144 Hz, płytka do grzania, jeden krok
-na klatkę, okno zmaksymalizowane, cztery panele i siedem krzywych bilansu), mediany z 6 przebiegów (dla 750 z 10):
-N = 700 -> 36.9 FPS, 750 -> 33.0 FPS (od 27.6 do 35.3, 9 z 10 przebiegów co najmniej 30), 800 -> 29.6 FPS,
-850 -> 29.3 FPS. Poprzedni pomiar z 2026-12-10 na Windowsie z monitorem 120 Hz i trzema panelami też dał 750.
-Na innym komputerze wynik może być inny.
-"""
-
+# powyżej tej liczby Biota h * d / k_poprzek model cienkiej płytki przestaje być ważny
 BIOT_LIMIT = 0.1
-"""Największa liczba Biota `h * d / k_poprzek`, przy której model cienkiej płytki jest jeszcze ważny."""
 
+# sigma rozkładu Gaussa nagrzewnicy jako ułamek promienia koła
 HEATER_SIGMA_RATIO = 0.5
-"""Szerokość rozkładu Gaussa nagrzewnicy względem promienia koła: `sigma = HEATER_SIGMA_RATIO * R`."""
 
 COLOR_SPAN_MIN_K = 10.0
-"""Minimalna rozpiętość stałej skali kolorów w K, poszerzana w górę od dolnej granicy."""
-
 AUTO_COLOR_SPAN_MIN = 0.01
-"""Minimalna rozpiętość automatycznej skali kolorów, poszerzana symetrycznie przy polu jednorodnym."""
 
+# gęstsze pole jest przerzedzane, żeby rysowanie 3D nie zabierało klatek
 SURFACE_MAX_NODES = 200
-"""Najwięcej węzłów na bok powierzchni 3D, gęstsze pole jest przerzedzane."""
 
+# wysokość powierzchni 3D na górze skali kolorów jako ułamek dłuższego boku płytki
 SURFACE_HEIGHT_RATIO = 0.3
-"""Wysokość powierzchni 3D dla górnej granicy skali kolorów, jako ułamek dłuższego boku płytki."""
 
 COLORMAP_NAME = "inferno"
-"""Kolormapa mapy ciepła i powierzchni 3D."""
 
+# ułamki szerokości i wysokości płytki
 PROBE_LAYOUT: tuple[tuple[str, float, float], ...] = (
     ("środek", 0.5, 0.5),
     ("środek prawej krawędzi", 1.0, 0.5),
     ("prawy górny róg", 1.0, 1.0),
 )
-"""Punkty kontrolne scenariuszy SI jako ułamki szerokości i wysokości płytki."""
 
 SOURCE_PROBE_LABEL = "środek źródła"
-"""Opis dodatkowego punktu kontrolnego w środku źródła elementu z grzaniem."""
 
+# Kolejność jak w oknie. Scenariusz, materiał i profil źródła to listy, więc ich tu nie ma.
+# Górę h oraz bok i środek źródła ogranicza jeszcze płytka, liczy to SimulationSession.slider_range.
 SLIDERS: Mapping[SettingKey, Slider] = {
     SettingKey.TEMPO: Slider(
         "scenario", "tempo", "Tempo (czas na klatkę)", 1e-3, 100.0, "tempo_s", SECOND, decimals=None
@@ -260,11 +229,8 @@ SLIDERS: Mapping[SettingKey, Slider] = {
     SettingKey.HEATER_POWER: Slider("heater", "power_w", "Moc nagrzewnicy", 1.0, 200.0, "power_w", WATT, decimals=None),
     SettingKey.HEATER_RADIUS: Slider("heater", "radius_m", "Promień", 0.002, 0.030, "radius_mm", MM, decimals=1),
 }
-"""Wszystkie suwaki w kolejności z okna. Scenariusz, materiał i profil źródła to listy, więc ich tu nie ma.
 
-Górę `h` oraz bok i środek źródła ogranicza dodatkowo płytka, liczy to `SimulationSession.slider_range`.
-"""
-
+# scenariusz akademicki jest bezwymiarowy, więc ma własne zakresy
 _ACADEMIC_RANGES = {
     SettingKey.TEMPO: Range(1e-6, 1e-2),
     SettingKey.GRID_NODES: Range(10, GRID_NODES_LIMIT_DEFAULT),
@@ -273,7 +239,6 @@ _ACADEMIC_RANGES = {
 
 
 def slider_range(key: SettingKey, scenario: ScenarioKind, full_grid: bool = False) -> Range:
-    """Zwraca zakres suwaka w scenariuszu, `full_grid` podnosi górę siatki do `GRID_NODES_FULL_LIMIT`."""
     bounds = Range(SLIDERS[key].low, SLIDERS[key].high)
     if scenario == ScenarioKind.ACADEMIC:
         bounds = _ACADEMIC_RANGES.get(key, bounds)

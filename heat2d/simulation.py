@@ -1,5 +1,3 @@
-"""Sesja symulacji: jedyne miejsce stanu, które spina ustawienia, siatkę, solver i fizykę w przebieg klatki."""
-
 import math
 from collections.abc import Mapping
 from dataclasses import replace
@@ -51,29 +49,19 @@ from heat2d.settings import (
 from heat2d.solver import CrankNicolsonSolver
 
 ACADEMIC_COLOR_RANGE = ColorRange(0.0, 1.0)
-"""Stała skala kolorów scenariusza akademickiego."""
 _STEP_ROUNDING_TOLERANCE = 1e-9
 
 
 def steps_for_frame(time_debt: float, tempo: float, time_step: float) -> tuple[int, float]:
-    """Liczy, ile kroków czasu wykonać w tej klatce, i nowy dług czasu przenoszony na następną klatkę.
-
-    Każda klatka przesuwa czas o `tempo`. Wykonuje się tyle pełnych kroków `time_step`, ile mieści się w długu
-    z poprzednich klatek plus `tempo`, z tolerancją `1e-9 * time_step` na błąd zaokrąglenia. Ułamek kroku,
-    który się nie zmieścił, przechodzi na następną klatkę, więc średnio czas płynie dokładnie z tempem.
-    """
+    """Zwraca liczbę kroków i resztę czasu, która przechodzi na następną klatkę. Tolerancja jest na zaokrąglenia,
+    bo np. 0.3 / 0.1 wychodzi trochę poniżej 3."""
     available = time_debt + tempo
     steps = math.floor(available / time_step + _STEP_ROUNDING_TOLERANCE)
     return steps, available - steps * time_step
 
 
 def fixed_color_range(previous: ColorRange | None, field: np.ndarray, ambient_c: float, initial_c: float) -> ColorRange:
-    """Wyznacza stałą skalę kolorów, która nigdy się nie zawęża.
-
-    Przy starcie (`previous is None`) zakres obejmuje temperaturę otoczenia, temperaturę początkową i bieżące pole.
-    Potem zakres tylko się rozszerza: w górę przy wyższej temperaturze, w dół przy płytce albo otoczeniu chłodniejszym
-    od dotychczasowego minimum. Rozpiętość jest zawsze co najmniej `COLOR_SPAN_MIN_K`, poszerzana w górę od dolnej granicy.
-    """
+    """Skala tylko się rozszerza, a od nowa zaczyna się po restarcie, gdy `previous` jest puste."""
     field_low = float(np.min(field))
     field_high = float(np.max(field))
     if previous is None:
@@ -86,11 +74,7 @@ def fixed_color_range(previous: ColorRange | None, field: np.ndarray, ambient_c:
 
 
 def auto_color_range(field: np.ndarray) -> ColorRange:
-    """Wyznacza automatyczną skalę kolorów z minimum i maksimum bieżącego pola.
-
-    Gdy rozpiętość jest mniejsza od `AUTO_COLOR_SPAN_MIN` (pole prawie jednorodne), zakres jest symetrycznie
-    poszerzany wokół środka do tej rozpiętości, bo zerowej rozpiętości nie da się narysować.
-    """
+    """Prawie jednorodne pole dostaje skalę szerszą od siebie, bo zerowej rozpiętości nie da się narysować."""
     low = float(np.min(field))
     high = float(np.max(field))
     if high - low >= AUTO_COLOR_SPAN_MIN:
@@ -100,12 +84,8 @@ def auto_color_range(field: np.ndarray) -> ColorRange:
 
 
 def next_heater_mode(previous_mode: bool, old_kind: ScenarioKind | None, new_kind: ScenarioKind) -> bool:
-    """Rozstrzyga, czy tryb nagrzewnicy jest włączony po przejściu ze scenariusza `old_kind` do `new_kind`.
-
-    Scenariusz bez nagrzewnicy (akademicki) zawsze ją wyłącza. Wejście do płytki do grzania włącza tryb,
-    a wyjście z niej do innego scenariusza wyłącza. Pozostałe przejścia zachowują poprzedni stan.
-    `old_kind is None` oznacza start aplikacji.
-    """
+    """Wejście do płytki do grzania włącza nagrzewnicę, a wyjście z niej wyłącza. Inne przejścia zachowują jej stan.
+    `old_kind` jest puste przy starcie aplikacji."""
     if new_kind not in HEATER_SCENARIOS:
         return False
     if new_kind == ScenarioKind.HEATING_PLATE and old_kind != ScenarioKind.HEATING_PLATE:
@@ -116,14 +96,9 @@ def next_heater_mode(previous_mode: bool, old_kind: ScenarioKind | None, new_kin
 
 
 class SimulationSession:
-    """Stan jednej sesji symulacji: ustawienia wszystkich scenariuszy, bieżące pole, czas i solver.
-
-    Ustawienia każdego scenariusza są kopiowane z konfiguracji i zapamiętywane osobno, więc powrót do scenariusza
-    zastaje jego ostatnie ustawienia. Nagrzewnica ma jedne ustawienia dla wszystkich scenariuszy.
-    """
+    """Każdy scenariusz pamięta swoje ostatnie ustawienia, a nagrzewnica ma jedne wspólne."""
 
     def __init__(self, config: SimulationConfig) -> None:
-        """Startuje scenariusz startowy z wartościami z konfiguracji i ustawia tryb nagrzewnicy regułą przejścia scenariusza."""
         self._config = config
         self._settings: dict[ScenarioKind, ScenarioSettings] = dict(config.scenarios)
         self._heater_settings = config.heater
@@ -136,58 +111,49 @@ class SimulationSession:
 
     @property
     def scenario(self) -> ScenarioKind:
-        """Bieżący scenariusz."""
         return self._scenario
 
     @property
     def settings(self) -> ScenarioSettings:
-        """Bieżące ustawienia aktywnego scenariusza."""
         return self._settings[self._scenario]
 
     @property
     def material(self) -> Material | None:
-        """Materiał płytki bieżącego scenariusza, `None` w scenariuszu akademickim."""
         plate = self.settings.plate
         return None if plate is None else self._config.materials[plate.material_key]
 
     @property
     def materials(self) -> Mapping[str, Material]:
-        """Tabela materiałów z konfiguracji, do wyboru w interfejsie."""
         return self._config.materials
 
     @property
     def grid(self) -> Grid:
-        """Siatka bieżącej symulacji."""
         return self._grid
 
     @property
     def probe_points(self) -> tuple[ProbePoint, ...]:
-        """Punkty kontrolne bieżącej symulacji, pusta krotka w scenariuszu akademickim."""
         return self._probes
 
     @property
     def time(self) -> float:
-        """Czas symulacji od ostatniego restartu."""
         return self._time
 
     @property
     def heater_mode(self) -> bool:
-        """Czy tryb nagrzewnicy jest włączony."""
         return self._heater_mode
 
     @property
     def heater_settings(self) -> HeaterSettings:
-        """Bieżąca moc i promień nagrzewnicy."""
         return self._heater_settings
 
     def slider_value(self, key: SettingKey) -> float | None:
-        """Bieżąca wartość suwaka, `None` gdy scenariusz nie ma płytki albo źródła, których suwak dotyczy."""
+        """`None`, gdy scenariusz nie ma płytki albo źródła, których dotyczy suwak."""
         row = SLIDERS[key]
         record = self._record(row.section)
         return None if record is None else getattr(record, row.field)
 
     def slider_range(self, key: SettingKey, full_grid: bool = False) -> Range:
-        """Zakres suwaka przy bieżącym scenariuszu, materiale, płytce i boku źródła."""
+        """Zakres z tabeli, zawężony przez materiał, płytkę i bok źródła."""
         bounds = slider_range(key, self._scenario, full_grid)
         plate, source = self.settings.plate, self.settings.source
         if plate is not None and key == SettingKey.HEAT_TRANSFER:
@@ -204,11 +170,8 @@ class SimulationSession:
         return bounds
 
     def apply_changes(self, changes: Mapping[SettingKey, float | str]) -> bool:
-        """Wpisuje zmiany ustawień i stosuje ich skutek, zwraca, czy był restart.
-
-        Zmiany są wpisywane w kolejności, a zmiana scenariusza przełącza scenariusz, do którego trafiają kolejne.
-        Bez restartu pole i czas zostają, zmienia się najwyżej solver. Temperatura początkowa czeka na następny start.
-        """
+        """Wpisuje zmiany po kolei, bo te po zmianie scenariusza trafiają już do nowego. Zwraca, czy był restart.
+        Bez restartu pole i czas zostają."""
         restarts = False
         for key, value in changes.items():
             self._write_setting(key, value)
@@ -220,13 +183,11 @@ class SimulationSession:
         return restarts
 
     def set_heater_mode(self, enabled: bool) -> None:
-        """Włącza albo wyłącza tryb nagrzewnicy, a włączenie w scenariuszu bez nagrzewnicy odrzuca wyjątkiem `ValueError`."""
         if enabled and self._scenario not in HEATER_SCENARIOS:
             raise ValueError(f"Nagrzewnica nie działa w scenariuszu {self._scenario.value}")
         self._heater_mode = enabled
 
     def restart(self) -> None:
-        """Startuje bieżący scenariusz od warunku początkowego: nowa siatka, solver, pole, czas 0 i skala stała od nowa."""
         settings = self.settings
         plate = settings.plate
         if plate is None:
@@ -246,18 +207,12 @@ class SimulationSession:
         self._generation += 1
 
     def advance_frame(self, heater: HeaterInput) -> FrameResult:
-        """Przesuwa symulację o tempo jednej klatki i zwraca wynik klatki.
-
-        Liczba kroków wynika z licznika reszty. Moc nagrzewnicy jest stała w obrębie klatki i równa zeru poza trybem
-        nagrzewnicy, a moc źródła jest liczona na początku i na końcu każdego kroku. Ciepło ze źródła, z nagrzewnicy,
-        przez powierzchnie i przez krawędzie jest sumowane osobno, trapezem w czasie, tak jak liczy je metoda
-        Cranka-Nicolsona. Energia płytki na początku klatki jest liczona współczynnikami po zmianach na żywo
-        zastosowanych przed klatką, tymi samymi co energia na jej końcu.
-        """
+        """Ciepło jest sumowane trapezem w czasie, tak jak liczy je metoda Cranka-Nicolsona."""
         settings = self.settings
         steps, self._time_debt = steps_for_frame(self._time_debt, settings.tempo, settings.time_step)
         heater_power = self._heater_power(heater)
         heater_total = float(heater_power.sum())
+        # współczynniki są już po zmianach na żywo, te same co dla energii na końcu klatki
         energy_start = self._energy()
         heat_source = heat_heater = heat_surface = heat_edges = 0.0
         surface_start, edges_start = self._heat_loss()
@@ -275,11 +230,10 @@ class SimulationSession:
         return self._frame(steps, energy_start, heat_source, heat_heater, heat_surface, heat_edges)
 
     def current_frame(self) -> FrameResult:
-        """Zwraca wynik bieżącego stanu bez kroku czasu, do odświeżenia widoku w pauzie i po restarcie."""
+        """Wynik bez kroku czasu, do odświeżenia widoku w pauzie i po restarcie."""
         return self._frame(0, self._energy(), 0.0, 0.0, 0.0, 0.0)
 
     def _record(self, section: Section) -> ScenarioSettings | PlateSettings | SourceSettings | HeaterSettings | None:
-        """Rekord bieżących ustawień, w którym leżą pola sekcji, `None` gdy scenariusz go nie ma."""
         if section == "heater":
             return self._heater_settings
         if section == "scenario":
@@ -287,7 +241,6 @@ class SimulationSession:
         return self.settings.plate if section == "plate" else self.settings.source
 
     def _write_setting(self, key: SettingKey, value: float | str) -> None:
-        """Wpisuje jedną wartość do ustawień: suwaki według tabeli, a trzy listy wprost."""
         if key == SettingKey.SCENARIO:
             new_kind = ScenarioKind(str(value))
             self._heater_mode = next_heater_mode(self._heater_mode, self._scenario, new_kind)
@@ -303,7 +256,6 @@ class SimulationSession:
             self._write_field(key, SLIDERS[key].section, SLIDERS[key].field, number)
 
     def _write_field(self, key: SettingKey, section: Section, field: str, value: object) -> None:
-        """Podmienia jedno pole w rekordzie sekcji, a `ValueError` oznacza, że bieżący scenariusz go nie ma."""
         record = self._record(section)
         if record is None:
             raise ValueError(f"Ustawienie {key.value} nie dotyczy scenariusza {self._scenario.value}")
@@ -329,26 +281,22 @@ class SimulationSession:
         )
 
     def _current_coefficients(self) -> PlateCoefficients:
-        """Składa współczynniki równania dla bieżącego scenariusza."""
         plate = self.settings.plate
         if plate is None:
             return ACADEMIC_COEFFICIENTS
         return plate_coefficients(self._config.materials[plate.material_key], plate)
 
     def _rebuild_solver(self) -> None:
-        """Przebudowuje współczynniki i solver dla bieżącej siatki, bez ruszania pola i czasu."""
         self._coefficients = self._current_coefficients()
         self._solver_time_step = self.settings.time_step
         self._solver = CrankNicolsonSolver(self._grid, self._coefficients, self._solver_time_step)
 
     def _heater_power(self, heater: HeaterInput) -> np.ndarray:
-        """Zwraca moc nagrzewnicy na węzłach w tej klatce, zero poza trybem nagrzewnicy albo bez wciśniętego przycisku."""
         if not (self._heater_mode and heater.active):
             return self._zero_power
         return heater_power_w(self._grid, heater, self._heater_settings)
 
     def _source_powers(self, source: SourceSettings | None, time_step: float) -> tuple[float, float]:
-        """Zwraca moc źródła elementu na początku i na końcu bieżącego kroku, zero w scenariuszach bez źródła."""
         if source is None:
             return 0.0, 0.0
         return source_power_w(source, self._time), source_power_w(source, self._time + time_step)
@@ -356,7 +304,6 @@ class SimulationSession:
     def _step_powers(
         self, heater_power: np.ndarray, source_start: float, source_end: float
     ) -> tuple[np.ndarray, np.ndarray]:
-        """Składa moc na węzłach na początku i na końcu kroku: rozkład źródła razy moc plus nagrzewnica."""
         if self._source_distribution is None:
             return heater_power, heater_power
         return (
@@ -365,13 +312,11 @@ class SimulationSession:
         )
 
     def _heat_loss(self) -> tuple[float, float]:
-        """Moc oddawana do otoczenia przez powierzchnie i przez krawędzie płytki, zera w scenariuszu akademickim."""
         if self.settings.plate is None:
             return 0.0, 0.0
         return surface_and_edge_loss_w(self._field, self._grid, self._coefficients)
 
     def _energy(self) -> float:
-        """Energia cieplna płytki bieżącymi współczynnikami, zero w scenariuszu akademickim."""
         if self.settings.plate is None:
             return 0.0
         return plate_energy_j(self._field, self._grid, self._coefficients)
@@ -379,7 +324,7 @@ class SimulationSession:
     def _frame(
         self, steps: int, energy_start: float, source: float, heater: float, surface: float, edges: float
     ) -> FrameResult:
-        """Składa wynik klatki z bieżącego pola, energii na początku klatki i ciepła jej kroków w J."""
+        """`source`, `heater`, `surface` i `edges` to ciepło z kroków tej klatki w J."""
         field = self._field
         max_temperature = float(np.max(field))
         plate, material = self.settings.plate, self.material

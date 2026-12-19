@@ -1,5 +1,3 @@
-"""Siatka płytki i wielkości na jej węzłach: pole startowe, rozkłady mocy źródła i nagrzewnicy, punkty kontrolne."""
-
 import math
 from dataclasses import dataclass
 from functools import cached_property
@@ -10,16 +8,14 @@ from heat2d.model import HeaterInput, HeaterSettings, ScenarioSettings, SourceSe
 from heat2d.settings import HEATER_SIGMA_RATIO, PROBE_LAYOUT, SOURCE_PROBE_LABEL
 
 _MIN_SHORT_SIDE_NODES = 2
+# przy zadanym brzegu musi zostać choć jeden węzeł wnętrza
 _MIN_SHORT_SIDE_NODES_DIRICHLET = 3
 
 
 @dataclass(frozen=True)
 class Grid:
-    """Prostokątna siatka węzłów z wagami trapezowymi 1D w obu kierunkach.
-
-    Pole temperatury ma kształt `(len(x_m), len(y_m))`, pierwszy indeks biegnie wzdłuż osi x.
-    `dirichlet` oznacza zadaną temperaturę 0 na brzegu (scenariusz akademicki).
-    """
+    """Pole temperatury ma kształt `(len(x_m), len(y_m))`, więc pierwszy indeks biegnie wzdłuż osi x.
+    `dirichlet` oznacza zadane 0 na brzegu."""
 
     x_m: np.ndarray
     y_m: np.ndarray
@@ -29,34 +25,24 @@ class Grid:
 
     @property
     def shape(self) -> tuple[int, int]:
-        """Kształt pola temperatury na tej siatce."""
         return (self.x_m.size, self.y_m.size)
 
     @property
     def spacing_x(self) -> float:
-        """Odległość między sąsiednimi węzłami wzdłuż osi x."""
         return float(self.x_m[1] - self.x_m[0])
 
     @property
     def spacing_y(self) -> float:
-        """Odległość między sąsiednimi węzłami wzdłuż osi y."""
         return float(self.y_m[1] - self.y_m[0])
 
     @cached_property
     def area_weights(self) -> np.ndarray:
-        """Pole komórki przypisanej każdemu węzłowi (iloczyn wag trapezowych), w m^2.
-
-        Liczone raz na siatkę, bo sesja używa go w każdym kroku czasu.
-        """
+        """Pole komórki każdego węzła w m^2. Liczone raz, bo sesja używa go w każdym kroku."""
         return np.outer(self.weights_x, self.weights_y)
 
     @cached_property
     def edge_lengths(self) -> np.ndarray:
-        """Długość brzegu płytki przypisana każdemu węzłowi, w m.
-
-        Węzły wnętrza mają 0, węzły krawędzi połowę odległości do sąsiadów wzdłuż krawędzi,
-        a róg dostaje sumę udziałów z obu krawędzi, które się w nim spotykają. Liczone raz na siatkę.
-        """
+        """Długość brzegu płytki przy każdym węźle: wnętrze ma 0, a róg dostaje udziały z obu krawędzi."""
         lengths = np.zeros(self.shape)
         lengths[0, :] += self.weights_y
         lengths[-1, :] += self.weights_y
@@ -67,7 +53,7 @@ class Grid:
 
 @dataclass(frozen=True)
 class ProbePoint:
-    """Punkt kontrolny wykresu w czasie: opis i indeksy najbliższego węzła siatki."""
+    """Punkt kontrolny wykresu, czyli najbliższy węzeł siatki."""
 
     label: str
     index_x: int
@@ -75,11 +61,7 @@ class ProbePoint:
 
 
 def build_grid(width_m: float, height_m: float, grid_nodes: int, dirichlet: bool) -> Grid:
-    """Buduje siatkę węzłów płytki `width_m x height_m` z prawie kwadratowymi oczkami.
-
-    Dłuższy bok dostaje `grid_nodes` węzłów, a krótszy `round((grid_nodes - 1) * krótszy / dłuższy) + 1`,
-    ale nie mniej niż 2 (3 przy warunku Dirichleta, żeby zostało choć jedno wnętrze). Węzły leżą na krawędziach płytki.
-    """
+    """Dłuższy bok dostaje `grid_nodes` węzłów, a krótszy tyle, żeby oczka były prawie kwadratowe."""
     minimum = _MIN_SHORT_SIDE_NODES_DIRICHLET if dirichlet else _MIN_SHORT_SIDE_NODES
     short_nodes = max(minimum, round((grid_nodes - 1) * min(width_m, height_m) / max(width_m, height_m)) + 1)
     nodes_x, nodes_y = (grid_nodes, short_nodes) if width_m >= height_m else (short_nodes, grid_nodes)
@@ -91,7 +73,7 @@ def build_grid(width_m: float, height_m: float, grid_nodes: int, dirichlet: bool
 
 
 def trapezoid_weights(coordinates: np.ndarray) -> np.ndarray:
-    """Zwraca wagi trapezowe węzłów: połowę odległości do każdego sąsiada, więc węzły końcowe mają pół oczka."""
+    """Połowa odległości do każdego sąsiada, więc węzły na końcach mają pół oczka."""
     gaps = np.diff(coordinates)
     weights = np.zeros(coordinates.size)
     weights[:-1] += gaps / 2
@@ -100,35 +82,26 @@ def trapezoid_weights(coordinates: np.ndarray) -> np.ndarray:
 
 
 def _nearest_node(coordinates: np.ndarray, value: float) -> int:
-    """Zwraca indeks węzła najbliższego podanej współrzędnej."""
     return int(np.argmin(np.abs(coordinates - value)))
 
 
 def source_distribution(grid: Grid, source: SourceSettings) -> np.ndarray:
-    """Zwraca udział mocy źródła w każdym węźle, sumujący się dokładnie do 1.
-
-    Moc dostają węzły leżące w kwadracie źródła, proporcjonalnie do pola swojej komórki. Gdy w kwadracie
-    nie ma żadnego węzła, całość trafia do węzła najbliższego środkowi źródła.
-    """
+    """Udział każdego węzła w mocy źródła, razem 1."""
     half = source.size_m / 2
     inside = np.outer(np.abs(grid.x_m - source.center_x_m) <= half, np.abs(grid.y_m - source.center_y_m) <= half)
     share = np.where(inside, grid.area_weights, 0.0)
     total = float(share.sum())
     if total > 0.0:
         return share / total
+    # źródło zmieściło się między węzłami
     share[_nearest_node(grid.x_m, source.center_x_m), _nearest_node(grid.y_m, source.center_y_m)] = 1.0
     return share
 
 
 def heater_power_w(grid: Grid, heater: HeaterInput, settings: HeaterSettings) -> np.ndarray:
-    """Zwraca moc nagrzewnicy w W przypadającą na każdy węzeł płytki.
-
-    Waga punktu to Gauss `g = exp(-r^2 / (2 * sigma^2))` przycięty do koła `r <= R`, `sigma = HEATER_SIGMA_RATIO * R`.
-    Normalizacja to suma `g * dx * dy` po wszystkich punktach nieskończonej siatki o kroku płytki leżących w kole,
-    więc węzeł płytki dostaje `P * g * pole_komórki / normalizacja`. Koło w całości na płytce oddaje dokładnie `P`,
-    a koło wystające poza płytkę oddaje płytce tylko jej część. Gdy w kole nie ma żadnego punktu siatki,
-    najbliższy węzeł dostaje `P * pole_komórki / (dx * dy)`. Nieaktywna nagrzewnica daje same zera.
-    """
+    """Waga węzła to `exp(-r^2 / (2 sigma^2))` przycięte do koła nagrzewnicy. Suma wag obejmuje też punkty koła
+    poza płytką, jakby siatka była nieskończona. Dzięki temu koło w całości na płytce oddaje pełną moc,
+    a wystające tylko część."""
     power = np.zeros(grid.shape)
     if not heater.active:
         return power
@@ -140,6 +113,7 @@ def heater_power_w(grid: Grid, heater: HeaterInput, settings: HeaterSettings) ->
     sigma = HEATER_SIGMA_RATIO * radius
     weights = np.where(squared <= radius**2, np.exp(-squared / (2 * sigma**2)), 0.0)
     normalization = float(weights.sum()) * spacing_x * spacing_y
+    # koło zmieściło się między węzłami
     if normalization == 0.0:
         nearest = (_nearest_node(grid.x_m, heater.x_m), _nearest_node(grid.y_m, heater.y_m))
         power[nearest] = settings.power_w * grid.area_weights[nearest] / (spacing_x * spacing_y)
@@ -153,13 +127,9 @@ def heater_power_w(grid: Grid, heater: HeaterInput, settings: HeaterSettings) ->
 
 
 def initial_field(grid: Grid, scenario: ScenarioSettings) -> np.ndarray:
-    """Buduje pole temperatury na starcie scenariusza.
-
-    Scenariusz akademicki (bez płytki) startuje od `sin(pi * x) * sin(pi * y)` z zerami na brzegu,
-    a scenariusze SI od jednorodnej temperatury początkowej płytki.
-    """
     if scenario.plate is None:
         field = np.outer(np.sin(math.pi * grid.x_m), np.sin(math.pi * grid.y_m))
+        # sin(pi) w komputerze nie wychodzi dokładnie 0
         field[[0, -1], :] = 0.0
         field[:, [0, -1]] = 0.0
         return field
@@ -167,10 +137,7 @@ def initial_field(grid: Grid, scenario: ScenarioSettings) -> np.ndarray:
 
 
 def probe_points(grid: Grid, scenario: ScenarioSettings) -> tuple[ProbePoint, ...]:
-    """Zwraca punkty kontrolne jako najbliższe węzły do punktów z `PROBE_LAYOUT`, a w elemencie także do środka źródła.
-
-    Scenariusz akademicki nie ma punktów kontrolnych, bo jego wykres pokazuje błąd.
-    """
+    """Scenariusz akademicki nie ma punktów kontrolnych, bo jego wykres pokazuje błąd."""
     plate = scenario.plate
     if plate is None:
         return ()

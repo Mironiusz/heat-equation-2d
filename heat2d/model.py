@@ -1,8 +1,5 @@
-"""Model domenowy symulacji równania ciepła w 2D.
-
-Wszystkie wielkości wewnątrz rekordów są w SI (m, s, W, J), a temperatury w stopniach Celsjusza.
-Scenariusz akademicki jest bezwymiarowy i używa tych samych rekordów z jednostkami umownymi.
-"""
+"""Rekordy z ustawieniami i wynikami. Wielkości są w SI, temperatury w stopniach Celsjusza,
+a scenariusz akademicki jest bezwymiarowy."""
 
 from collections.abc import Mapping
 from dataclasses import dataclass
@@ -14,7 +11,7 @@ from heat2d.settings import ScenarioKind, SourceProfile
 
 
 class LimitKind(StrEnum):
-    """Rodzaj temperatury granicznej materiału: topnienie dla metali, zeszklenie dla laminatu."""
+    """Topnienie dotyczy metali, a zeszklenie laminatu."""
 
     MELTING = "topnienie"
     GLASS_TRANSITION = "zeszklenie"
@@ -22,11 +19,8 @@ class LimitKind(StrEnum):
 
 @dataclass(frozen=True)
 class Material:
-    """Materiał płytki: stałe fizyczne i temperatura graniczna.
-
-    `conductivity` to przewodność w płaszczyźnie płytki, a `conductivity_through` w poprzek płytki,
-    używana tylko do liczby Biota.
-    """
+    """`conductivity` to przewodność w płaszczyźnie płytki, a `conductivity_through` w poprzek.
+    Ta druga służy tylko do liczby Biota."""
 
     key: str
     name: str
@@ -40,8 +34,6 @@ class Material:
 
 @dataclass(frozen=True)
 class PlateSettings:
-    """Ustawienia płytki w scenariuszu SI."""
-
     material_key: str
     width_m: float
     height_m: float
@@ -53,8 +45,6 @@ class PlateSettings:
 
 @dataclass(frozen=True)
 class SourceSettings:
-    """Ustawienia kwadratowego źródła ciepła elementu: moc, profil, bok, środek i czasy cyklu."""
-
     power_w: float
     profile: SourceProfile
     size_m: float
@@ -66,10 +56,7 @@ class SourceSettings:
 
 @dataclass(frozen=True)
 class ScenarioSettings:
-    """Ustawienia jednego scenariusza.
-
-    `plate` jest `None` tylko w scenariuszu akademickim, a `source` jest ustawione tylko w elemencie z grzaniem.
-    """
+    """Scenariusz akademicki nie ma `plate`, a `source` ma tylko element z grzaniem."""
 
     grid_nodes: int
     time_step: float
@@ -80,7 +67,7 @@ class ScenarioSettings:
 
 @dataclass(frozen=True)
 class HeaterSettings:
-    """Ustawienia nagrzewnicy wspólne dla wszystkich scenariuszy SI."""
+    """Wspólne dla wszystkich scenariuszy."""
 
     power_w: float
     radius_m: float
@@ -88,8 +75,6 @@ class HeaterSettings:
 
 @dataclass(frozen=True)
 class SimulationConfig:
-    """Pełna konfiguracja wczytana z pliku: materiały, ustawienia startowe scenariuszy i nagrzewnica."""
-
     materials: Mapping[str, Material]
     scenarios: Mapping[ScenarioKind, ScenarioSettings]
     heater: HeaterSettings
@@ -97,7 +82,7 @@ class SimulationConfig:
 
 @dataclass(frozen=True)
 class HeaterInput:
-    """Stan nagrzewnicy w bieżącej klatce: czy grzeje i gdzie jest środek koła, w m od lewego dolnego rogu płytki."""
+    """Środek koła jest liczony od lewego dolnego rogu płytki."""
 
     active: bool
     x_m: float
@@ -106,31 +91,20 @@ class HeaterInput:
 
 @dataclass(frozen=True)
 class ErrorNorms:
-    """Błąd maksymalny i średniokwadratowy względem rozwiązania dokładnego."""
-
     max_abs: float
     rms: float
 
 
 @dataclass(frozen=True)
 class ColorRange:
-    """Zakres wartości mapowany na skalę kolorów."""
-
     low: float
     high: float
 
 
 @dataclass(frozen=True)
 class FrameResult:
-    """Wynik jednej klatki animacji, czyli wszystko, czego potrzebuje widok.
-
-    `generation` rośnie przy każdym restarcie, a `error` jest ustawiony tylko w scenariuszu akademickim.
-    `duration_s` to czas fizyczny kroków klatki `steps * dt` we wszystkich scenariuszach.
-    `energy_start_j` to energia płytki na początku klatki liczona współczynnikami po zmianach na żywo,
-    a `heat_*_j` to ciepło kroków tej klatki: dostarczone przez źródło elementu i nagrzewnicę oraz oddane
-    przez powierzchnie i krawędzie. Energie i ciepła mają sens tylko w scenariuszach SI, w akademickim są równe 0.
-    Klatka bez kroków ma `duration_s = 0`, zerowe ciepła i `energy_start_j == energy_j`.
-    """
+    """`generation` rośnie przy każdym restarcie, `error` jest tylko w scenariuszu akademickim, a `heat_*_j` to ciepło
+    z kroków tej klatki. W scenariuszu akademickim energie i ciepła są zerami."""
 
     generation: int
     time: float
@@ -151,21 +125,16 @@ class FrameResult:
 
     @property
     def energy_supplied_j(self) -> float:
-        """Ciepło dostarczone w krokach tej klatki: ze źródła elementu i z nagrzewnicy."""
         return self.heat_source_j + self.heat_heater_j
 
     @property
     def energy_lost_j(self) -> float:
-        """Ciepło oddane do otoczenia w krokach tej klatki: przez powierzchnie i przez krawędzie."""
         return self.heat_surface_j + self.heat_edges_j
 
 
 @dataclass(frozen=True)
 class PowerBalance:
-    """Bilans mocy jednej klatki: moce średnie za klatkę w W w chwili `time` na końcu klatki.
-
-    Moc oddana jest dodatnia, gdy ciepło płynie z płytki do otoczenia, a `energy_rate_w` to tempo zmiany energii płytki.
-    """
+    """Moce średnie za klatkę. Moc oddana jest dodatnia, gdy ciepło płynie z płytki do otoczenia."""
 
     time: float
     supplied_w: float

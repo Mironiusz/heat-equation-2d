@@ -1,4 +1,4 @@
-"""Interaktywna symulacja nieustalonego równania ciepła w 2D. Publiczny interfejs to tylko `run_app`."""
+"""Interaktywna symulacja równania ciepła w 2D."""
 
 from heat2d.gui.window import run_app
 
