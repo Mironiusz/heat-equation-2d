@@ -1,4 +1,4 @@
-"""Wyliczenia i stałe modułu heat2d: scenariusze, klucze ustawień, ścieżki, limity, zakresy suwaków i skutki zmian.
+"""Wyliczenia, stałe i tabela suwaków `SLIDERS`.
 
 Wartości startowe scenariuszy i tabela materiałów nie leżą tutaj, tylko w `config/simulation.toml`.
 """
@@ -115,15 +115,6 @@ class Slider:
     restarts: bool = False  # czy zmiana zaczyna symulację od nowa
 
 
-@dataclass(frozen=True)
-class SliderRange:
-    """Zakres suwaka: dolna i górna granica oraz informacja, czy suwak działa w skali logarytmicznej."""
-
-    low: float
-    high: float
-    log_scale: bool
-
-
 REPO_ROOT = Path(__file__).resolve().parents[1]
 """Korzeń repozytorium, liczony od położenia pakietu."""
 
@@ -183,9 +174,6 @@ N = 700 -> 36.9 FPS, 750 -> 33.0 FPS (od 27.6 do 35.3, 9 z 10 przebiegów co naj
 Na innym komputerze wynik może być inny.
 """
 
-HEAT_TRANSFER_MAX_W_M2K = 100.0
-"""Górna granica współczynnika przejmowania ciepła niezależna od liczby Biota."""
-
 BIOT_LIMIT = 0.1
 """Największa liczba Biota `h * d / k_poprzek`, przy której model cienkiej płytki jest jeszcze ważny."""
 
@@ -216,62 +204,6 @@ PROBE_LAYOUT: tuple[tuple[str, float, float], ...] = (
 
 SOURCE_PROBE_LABEL = "środek źródła"
 """Opis dodatkowego punktu kontrolnego w środku źródła elementu z grzaniem."""
-
-HEAT_TRANSFER_RANGE = SliderRange(2.0, HEAT_TRANSFER_MAX_W_M2K, False)
-"""Zakres współczynnika przejmowania ciepła w W/(m^2 K), górę dodatkowo obcina liczba Biota."""
-
-AMBIENT_TEMPERATURE_RANGE = SliderRange(-20.0, 50.0, False)
-"""Zakres temperatury otoczenia w stopniach C."""
-
-INITIAL_TEMPERATURE_RANGE = SliderRange(-20.0, 500.0, False)
-"""Zakres temperatury początkowej w stopniach C."""
-
-PLATE_SIZE_RANGE = SliderRange(0.02, 0.50, False)
-"""Zakres każdego boku płytki w m."""
-
-THICKNESS_RANGE = SliderRange(0.0002, 0.005, False)
-"""Zakres grubości płytki w m."""
-
-SOURCE_POWER_RANGE = SliderRange(0.1, 50.0, True)
-"""Zakres mocy źródła elementu w W."""
-
-SOURCE_SIZE_RANGE = SliderRange(0.005, 0.10, False)
-"""Zakres boku źródła w m, górę dodatkowo obcina krótszy bok płytki."""
-
-CYCLE_RANGE = SliderRange(1.0, 600.0, False)
-"""Zakres czasu włączenia i wyłączenia cyklu źródła w s."""
-
-HEATER_POWER_RANGE = SliderRange(1.0, 200.0, True)
-"""Zakres mocy nagrzewnicy w W."""
-
-HEATER_RADIUS_RANGE = SliderRange(0.002, 0.030, False)
-"""Zakres promienia nagrzewnicy w m."""
-
-GRID_NODES_MIN: Mapping[ScenarioKind, int] = {
-    ScenarioKind.ACADEMIC: 10,
-    ScenarioKind.COOLING: 20,
-    ScenarioKind.HEATED_ELEMENT: 20,
-    ScenarioKind.HEATING_PLATE: 20,
-}
-"""Najmniejsza liczba węzłów na dłuższym boku w każdym scenariuszu."""
-_SI_TIME_STEP_RANGE = SliderRange(1e-3, 10.0, True)
-_SI_TEMPO_RANGE = SliderRange(1e-3, 100.0, True)
-
-TIME_STEP_RANGES: Mapping[ScenarioKind, SliderRange] = {
-    ScenarioKind.ACADEMIC: SliderRange(1e-6, 1e-2, True),
-    ScenarioKind.COOLING: _SI_TIME_STEP_RANGE,
-    ScenarioKind.HEATED_ELEMENT: _SI_TIME_STEP_RANGE,
-    ScenarioKind.HEATING_PLATE: _SI_TIME_STEP_RANGE,
-}
-"""Zakres kroku czasu w każdym scenariuszu (w akademickim bezwymiarowy, w pozostałych w s)."""
-
-TEMPO_RANGES: Mapping[ScenarioKind, SliderRange] = {
-    ScenarioKind.ACADEMIC: SliderRange(1e-6, 1e-2, True),
-    ScenarioKind.COOLING: _SI_TEMPO_RANGE,
-    ScenarioKind.HEATED_ELEMENT: _SI_TEMPO_RANGE,
-    ScenarioKind.HEATING_PLATE: _SI_TEMPO_RANGE,
-}
-"""Zakres tempa animacji, czyli czasu fizycznego na klatkę, w każdym scenariuszu."""
 
 SLIDERS: Mapping[SettingKey, Slider] = {
     SettingKey.TEMPO: Slider(
