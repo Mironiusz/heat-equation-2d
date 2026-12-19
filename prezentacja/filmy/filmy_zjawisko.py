@@ -12,7 +12,8 @@ from PySide6.QtCore import QRect, QSize
 from PySide6.QtGui import QImage
 
 from heat2d.gui.panels import CENTIMETERS, HeatMapPanel, PowerBalancePanel, SurfacePanel, TimePlotMode, TimePlotPanel
-from heat2d.model import ColorRange, HeaterInput, ScenarioKind, SettingKey, SourceProfile
+from heat2d.model import ColorRange, HeaterInput
+from heat2d.settings import ScenarioKind, SettingKey, SourceProfile
 from heat2d.simulation import SimulationSession
 
 _FRAME_TIME = 1 / FRAMES_PER_SECOND

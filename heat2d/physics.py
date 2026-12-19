@@ -1,36 +1,44 @@
-"""Reguły domenowe symulacji: granice parametrów, profil źródła, licznik kroków, błąd, energia, bilans mocy, skale kolorów i nagrzewnica.
-
-Funkcje nie robią I/O i nie trzymają stanu, decydują wyłącznie na podstawie rekordów domenowych.
-"""
+"""Fizyka płytki: współczynniki równania, granica Biota, moc źródła, energia, straty, bilans mocy i błąd."""
 
 import math
-from dataclasses import replace
+from dataclasses import dataclass, replace
 
 import numpy as np
 
-from heat2d.model import (
-    ColorRange,
-    ErrorNorms,
-    FrameResult,
-    Grid,
-    Material,
-    PlateCoefficients,
-    PlateSettings,
-    PowerBalance,
-    ScenarioKind,
-    SourceProfile,
-    SourceSettings,
-)
-from heat2d.settings import (
-    AUTO_COLOR_SPAN_MIN,
-    BIOT_LIMIT,
-    COLOR_SPAN_MIN_K,
-    HEAT_TRANSFER_MAX_W_M2K,
-    HEATER_SCENARIOS,
-    SOURCE_SIZE_RANGE,
-)
+from heat2d.grid import Grid
+from heat2d.model import ErrorNorms, FrameResult, Material, PlateSettings, PowerBalance, SourceSettings
+from heat2d.settings import BIOT_LIMIT, HEAT_TRANSFER_MAX_W_M2K, SOURCE_SIZE_RANGE, SourceProfile
 
-_STEP_ROUNDING_TOLERANCE = 1e-9
+
+@dataclass(frozen=True)
+class PlateCoefficients:
+    """Współczynniki równania węzłowego cienkiej płytki.
+
+    `heat_capacity` = rho * c * d [J/(m^2 K)], `conductance` = k * d [W/K], `surface_loss` = 2 * h [W/(m^2 K)],
+    `edge_loss` = h * d [W/(m K)], `ambient_c` = temperatura otoczenia. Dla scenariusza akademickiego (1, 1, 0, 0, 0).
+    """
+
+    heat_capacity: float
+    conductance: float
+    surface_loss: float
+    edge_loss: float
+    ambient_c: float
+
+
+def build_plate_coefficients(material: Material, plate: PlateSettings) -> PlateCoefficients:
+    """Składa współczynniki równania węzłowego cienkiej płytki z materiału i ustawień płytki."""
+    return PlateCoefficients(
+        heat_capacity=material.density.value * material.specific_heat.value * plate.thickness_m,
+        conductance=material.conductivity.value * plate.thickness_m,
+        surface_loss=2.0 * plate.heat_transfer_w_m2k,
+        edge_loss=plate.heat_transfer_w_m2k * plate.thickness_m,
+        ambient_c=plate.ambient_temperature_c,
+    )
+
+
+def build_academic_coefficients() -> PlateCoefficients:
+    """Zwraca współczynniki bezwymiarowego scenariusza akademickiego: `u_t = u_xx + u_yy` bez ujścia ciepła."""
+    return PlateCoefficients(heat_capacity=1.0, conductance=1.0, surface_loss=0.0, edge_loss=0.0, ambient_c=0.0)
 
 
 def resolve_heat_transfer_max(material: Material, thickness_m: float) -> float:
@@ -65,18 +73,6 @@ def resolve_source_power_w(source: SourceSettings, time_s: float) -> float:
         return source.power_w
     period = source.cycle_on_s + source.cycle_off_s
     return source.power_w if math.fmod(time_s, period) < source.cycle_on_s else 0.0
-
-
-def resolve_steps_for_frame(time_debt: float, tempo: float, time_step: float) -> tuple[int, float]:
-    """Liczy, ile kroków czasu wykonać w tej klatce, i nowy dług czasu przenoszony na następną klatkę.
-
-    Każda klatka przesuwa czas o `tempo`. Wykonuje się tyle pełnych kroków `time_step`, ile mieści się w długu
-    z poprzednich klatek plus `tempo`, z tolerancją `1e-9 * time_step` na błąd zaokrąglenia. Ułamek kroku,
-    który się nie zmieścił, przechodzi na następną klatkę, więc średnio czas płynie dokładnie z tempem.
-    """
-    available = time_debt + tempo
-    steps = math.floor(available / time_step + _STEP_ROUNDING_TOLERANCE)
-    return steps, available - steps * time_step
 
 
 def resolve_exact_academic(grid: Grid, time: float) -> np.ndarray:
@@ -142,51 +138,3 @@ def resolve_power_balance(frame: FrameResult) -> PowerBalance | None:
 def resolve_over_limit(max_temperature_c: float, material: Material) -> bool:
     """Sprawdza, czy najwyższa temperatura płytki przekracza temperaturę graniczną materiału."""
     return max_temperature_c > material.temperature_limit_c.value
-
-
-def resolve_fixed_color_range(previous: ColorRange | None, field: np.ndarray, ambient_c: float, initial_c: float) -> ColorRange:
-    """Wyznacza stałą skalę kolorów, która nigdy się nie zawęża.
-
-    Przy starcie (`previous is None`) zakres obejmuje temperaturę otoczenia, temperaturę początkową i bieżące pole.
-    Potem zakres tylko się rozszerza: w górę przy wyższej temperaturze, w dół przy płytce albo otoczeniu chłodniejszym
-    od dotychczasowego minimum. Rozpiętość jest zawsze co najmniej `COLOR_SPAN_MIN_K`, poszerzana w górę od dolnej granicy.
-    """
-    field_low = float(np.min(field))
-    field_high = float(np.max(field))
-    if previous is None:
-        low = min(ambient_c, initial_c, field_low)
-        high = max(ambient_c, initial_c, field_high)
-    else:
-        low = min(previous.low, ambient_c, field_low)
-        high = max(previous.high, ambient_c, field_high)
-    return ColorRange(low, max(high, low + COLOR_SPAN_MIN_K))
-
-
-def resolve_auto_color_range(field: np.ndarray) -> ColorRange:
-    """Wyznacza automatyczną skalę kolorów z minimum i maksimum bieżącego pola.
-
-    Gdy rozpiętość jest mniejsza od `AUTO_COLOR_SPAN_MIN` (pole prawie jednorodne), zakres jest symetrycznie
-    poszerzany wokół środka do tej rozpiętości, bo zerowej rozpiętości nie da się narysować.
-    """
-    low = float(np.min(field))
-    high = float(np.max(field))
-    if high - low >= AUTO_COLOR_SPAN_MIN:
-        return ColorRange(low, high)
-    middle = (low + high) / 2
-    return ColorRange(middle - AUTO_COLOR_SPAN_MIN / 2, middle + AUTO_COLOR_SPAN_MIN / 2)
-
-
-def resolve_heater_mode(previous_mode: bool, old_kind: ScenarioKind | None, new_kind: ScenarioKind) -> bool:
-    """Rozstrzyga, czy tryb nagrzewnicy jest włączony po przejściu ze scenariusza `old_kind` do `new_kind`.
-
-    Scenariusz bez nagrzewnicy (akademicki) zawsze ją wyłącza. Wejście do płytki do grzania włącza tryb,
-    a wyjście z niej do innego scenariusza wyłącza. Pozostałe przejścia zachowują poprzedni stan.
-    `old_kind is None` oznacza start aplikacji.
-    """
-    if new_kind not in HEATER_SCENARIOS:
-        return False
-    if new_kind == ScenarioKind.HEATING_PLATE and old_kind != ScenarioKind.HEATING_PLATE:
-        return True
-    if old_kind == ScenarioKind.HEATING_PLATE and new_kind != ScenarioKind.HEATING_PLATE:
-        return False
-    return previous_mode

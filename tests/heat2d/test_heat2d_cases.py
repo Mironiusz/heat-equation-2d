@@ -6,9 +6,10 @@ import math
 import numpy as np
 import pytest
 
-from heat2d.grid import build_academic_coefficients, build_grid, build_plate_coefficients
-from heat2d.model import ErrorNorms, FrameResult, HeaterInput, PowerBalance, ScenarioKind, SettingKey, SimulationConfig, SourceProfile
-from heat2d.physics import resolve_error_norms, resolve_exact_academic, resolve_heat_loss_w, resolve_power_balance
+from heat2d.grid import build_grid
+from heat2d.model import ErrorNorms, FrameResult, HeaterInput, PowerBalance, SimulationConfig
+from heat2d.physics import build_academic_coefficients, build_plate_coefficients, resolve_error_norms, resolve_exact_academic, resolve_heat_loss_w, resolve_power_balance
+from heat2d.settings import ScenarioKind, SettingKey, SourceProfile
 from heat2d.simulation import SimulationSession
 from heat2d.solver import build_crank_nicolson_solver
 

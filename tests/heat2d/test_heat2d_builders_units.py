@@ -5,17 +5,11 @@ import math
 import numpy as np
 import pytest
 
-from heat2d.grid import (
-    build_academic_coefficients,
-    build_grid,
-    build_heater_power,
-    build_initial_field,
-    build_operator_1d,
-    build_plate_coefficients,
-    build_probe_points,
-    build_source_distribution,
-)
-from heat2d.model import HeaterInput, HeaterSettings, ScenarioKind, SimulationConfig, SourceProfile, SourceSettings
+from heat2d.grid import build_grid, build_heater_power, build_initial_field, build_probe_points, build_source_distribution
+from heat2d.model import HeaterInput, HeaterSettings, SimulationConfig, SourceSettings
+from heat2d.physics import build_academic_coefficients, build_plate_coefficients
+from heat2d.settings import ScenarioKind, SourceProfile
+from heat2d.solver import build_operator_1d
 
 
 def _source(size_m: float, center_x_m: float, center_y_m: float) -> SourceSettings:

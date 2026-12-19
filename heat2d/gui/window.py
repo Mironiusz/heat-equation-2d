@@ -13,10 +13,9 @@ from heat2d.config_file import SimulationConfigError, fetch_simulation_config
 from heat2d.gui.controls import ControlPanel, PanelName
 from heat2d.gui.export import ExportError, apply_png_export
 from heat2d.gui.panels import CENTIMETERS, DIMENSIONLESS, HeatMapPanel, PowerBalancePanel, SurfacePanel, TimePlotMode, TimePlotPanel
-from heat2d.model import ColorScaleMode, FrameResult, SettingKey, SimulationConfig
-from heat2d.physics import resolve_auto_color_range
-from heat2d.settings import DEFAULT_CONFIG_PATH, FRAME_INTERVAL_MS, OUTPUT_DIR
-from heat2d.simulation import SimulationSession
+from heat2d.model import FrameResult, SimulationConfig
+from heat2d.settings import DEFAULT_CONFIG_PATH, FRAME_INTERVAL_MS, OUTPUT_DIR, ColorScaleMode, SettingKey
+from heat2d.simulation import SimulationSession, resolve_auto_color_range
 
 _ERROR_LABELS = ("błąd max", "błąd RMS")
 _FPS_WINDOW_S = 1.0

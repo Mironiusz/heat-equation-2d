@@ -1,27 +1,77 @@
-"""Składanie struktur symulacji z ustawień: siatka, współczynniki płytki, operatory 1D, rozkłady mocy, pole startowe i punkty kontrolne.
-
-Buildery nie podejmują decyzji domenowych, tylko projektują ustawienia na węzły siatki.
-"""
+"""Siatka płytki i wielkości na jej węzłach: pole startowe, rozkłady mocy źródła i nagrzewnicy, punkty kontrolne."""
 
 import math
+from dataclasses import dataclass
+from functools import cached_property
 
 import numpy as np
 
-from heat2d.model import (
-    Grid,
-    HeaterInput,
-    HeaterSettings,
-    Material,
-    PlateCoefficients,
-    PlateSettings,
-    ProbePoint,
-    ScenarioSettings,
-    SourceSettings,
-)
+from heat2d.model import HeaterInput, HeaterSettings, ScenarioSettings, SourceSettings
 from heat2d.settings import HEATER_SIGMA_RATIO, PROBE_LAYOUT, SOURCE_PROBE_LABEL
 
 _MIN_SHORT_SIDE_NODES = 2
 _MIN_SHORT_SIDE_NODES_DIRICHLET = 3
+
+
+@dataclass(frozen=True)
+class Grid:
+    """Prostokątna siatka węzłów z wagami trapezowymi 1D w obu kierunkach.
+
+    Pole temperatury ma kształt `(len(x_m), len(y_m))`, pierwszy indeks biegnie wzdłuż osi x.
+    `dirichlet` oznacza zadaną temperaturę 0 na brzegu (scenariusz akademicki).
+    """
+
+    x_m: np.ndarray
+    y_m: np.ndarray
+    weights_x: np.ndarray
+    weights_y: np.ndarray
+    dirichlet: bool
+
+    @property
+    def shape(self) -> tuple[int, int]:
+        """Kształt pola temperatury na tej siatce."""
+        return (self.x_m.size, self.y_m.size)
+
+    @property
+    def spacing_x(self) -> float:
+        """Odległość między sąsiednimi węzłami wzdłuż osi x."""
+        return float(self.x_m[1] - self.x_m[0])
+
+    @property
+    def spacing_y(self) -> float:
+        """Odległość między sąsiednimi węzłami wzdłuż osi y."""
+        return float(self.y_m[1] - self.y_m[0])
+
+    @cached_property
+    def area_weights(self) -> np.ndarray:
+        """Pole komórki przypisanej każdemu węzłowi (iloczyn wag trapezowych), w m^2.
+
+        Liczone raz na siatkę, bo sesja używa go w każdym kroku czasu.
+        """
+        return np.outer(self.weights_x, self.weights_y)
+
+    @cached_property
+    def edge_lengths(self) -> np.ndarray:
+        """Długość brzegu płytki przypisana każdemu węzłowi, w m.
+
+        Węzły wnętrza mają 0, węzły krawędzi połowę odległości do sąsiadów wzdłuż krawędzi,
+        a róg dostaje sumę udziałów z obu krawędzi, które się w nim spotykają. Liczone raz na siatkę.
+        """
+        lengths = np.zeros(self.shape)
+        lengths[0, :] += self.weights_y
+        lengths[-1, :] += self.weights_y
+        lengths[:, 0] += self.weights_x
+        lengths[:, -1] += self.weights_x
+        return lengths
+
+
+@dataclass(frozen=True)
+class ProbePoint:
+    """Punkt kontrolny wykresu w czasie: opis i indeksy najbliższego węzła siatki."""
+
+    label: str
+    index_x: int
+    index_y: int
 
 
 def build_grid(width_m: float, height_m: float, grid_nodes: int, dirichlet: bool) -> Grid:
@@ -45,42 +95,6 @@ def _build_trapezoid_weights(coordinates: np.ndarray) -> np.ndarray:
     weights[:-1] += gaps / 2
     weights[1:] += gaps / 2
     return weights
-
-
-def build_plate_coefficients(material: Material, plate: PlateSettings) -> PlateCoefficients:
-    """Składa współczynniki równania węzłowego cienkiej płytki z materiału i ustawień płytki."""
-    return PlateCoefficients(
-        heat_capacity=material.density.value * material.specific_heat.value * plate.thickness_m,
-        conductance=material.conductivity.value * plate.thickness_m,
-        surface_loss=2.0 * plate.heat_transfer_w_m2k,
-        edge_loss=plate.heat_transfer_w_m2k * plate.thickness_m,
-        ambient_c=plate.ambient_temperature_c,
-    )
-
-
-def build_academic_coefficients() -> PlateCoefficients:
-    """Zwraca współczynniki bezwymiarowego scenariusza akademickiego: `u_t = u_xx + u_yy` bez ujścia ciepła."""
-    return PlateCoefficients(heat_capacity=1.0, conductance=1.0, surface_loss=0.0, edge_loss=0.0, ambient_c=0.0)
-
-
-def build_operator_1d(coordinates: np.ndarray, robin_ratio: float, dirichlet: bool) -> tuple[np.ndarray, np.ndarray]:
-    """Buduje wagi trapezowe i gęstą trójdiagonalną macierz sztywności 1D na węzłach `coordinates`.
-
-    Macierz ma `1/dx` na sąsiadach (ze znakiem minus) i sumę tych wartości na przekątnej. Przy warunku Robina
-    `robin_ratio = h / k` jest dodawane na obu końcach. Przy warunku Dirichleta zwracane są tylko węzły wewnętrzne,
-    a `robin_ratio` nie ma znaczenia.
-    """
-    inverse_gaps = 1.0 / np.diff(coordinates)
-    main = np.zeros(coordinates.size)
-    main[:-1] += inverse_gaps
-    main[1:] += inverse_gaps
-    stiffness = np.diag(main) - np.diag(inverse_gaps, 1) - np.diag(inverse_gaps, -1)
-    weights = _build_trapezoid_weights(coordinates)
-    if dirichlet:
-        return weights[1:-1], stiffness[1:-1, 1:-1]
-    stiffness[0, 0] += robin_ratio
-    stiffness[-1, -1] += robin_ratio
-    return weights, stiffness
 
 
 def _build_nearest_index(coordinates: np.ndarray, value: float) -> int:

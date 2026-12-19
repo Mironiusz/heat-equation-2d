@@ -13,8 +13,28 @@ import numpy as np
 import scipy.linalg
 import scipy.sparse
 
-from heat2d.grid import build_operator_1d
-from heat2d.model import Grid, PlateCoefficients
+from heat2d.grid import Grid, _build_trapezoid_weights
+from heat2d.physics import PlateCoefficients
+
+
+def build_operator_1d(coordinates: np.ndarray, robin_ratio: float, dirichlet: bool) -> tuple[np.ndarray, np.ndarray]:
+    """Buduje wagi trapezowe i gęstą trójdiagonalną macierz sztywności 1D na węzłach `coordinates`.
+
+    Macierz ma `1/dx` na sąsiadach (ze znakiem minus) i sumę tych wartości na przekątnej. Przy warunku Robina
+    `robin_ratio = h / k` jest dodawane na obu końcach. Przy warunku Dirichleta zwracane są tylko węzły wewnętrzne,
+    a `robin_ratio` nie ma znaczenia.
+    """
+    inverse_gaps = 1.0 / np.diff(coordinates)
+    main = np.zeros(coordinates.size)
+    main[:-1] += inverse_gaps
+    main[1:] += inverse_gaps
+    stiffness = np.diag(main) - np.diag(inverse_gaps, 1) - np.diag(inverse_gaps, -1)
+    weights = _build_trapezoid_weights(coordinates)
+    if dirichlet:
+        return weights[1:-1], stiffness[1:-1, 1:-1]
+    stiffness[0, 0] += robin_ratio
+    stiffness[-1, -1] += robin_ratio
+    return weights, stiffness
 
 
 class CrankNicolsonSolver:

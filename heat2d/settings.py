@@ -1,12 +1,90 @@
-"""Stałe polityki modułu heat2d: ścieżki, zegar klatek, limity, zakresy suwaków i skutki zmian ustawień.
+"""Wyliczenia i stałe modułu heat2d: scenariusze, klucze ustawień, ścieżki, limity, zakresy suwaków i skutki zmian.
 
 Wartości startowe scenariuszy i tabela materiałów nie leżą tutaj, tylko w `config/simulation.toml`.
 """
 
 from collections.abc import Mapping
+from dataclasses import dataclass
+from enum import StrEnum, auto
 from pathlib import Path
 
-from heat2d.model import BalanceCurve, ChangeEffect, ColorRange, ScenarioKind, SettingKey, SliderRange
+
+class ScenarioKind(StrEnum):
+    """Rodzaj scenariusza symulacji, wartość jest kluczem sekcji w pliku konfiguracyjnym."""
+
+    ACADEMIC = "academic"
+    COOLING = "cooling"
+    HEATED_ELEMENT = "heated_element"
+    HEATING_PLATE = "heating_plate"
+
+
+class SourceProfile(StrEnum):
+    """Profil mocy źródła elementu: stała moc albo cykl włącz/wyłącz."""
+
+    CONSTANT = "constant"
+    CYCLE = "cycle"
+
+
+class ColorScaleMode(StrEnum):
+    """Tryb skali kolorów mapy ciepła i wysokości powierzchni 3D."""
+
+    FIXED = "stala"
+    AUTO = "automatyczna"
+
+
+class BalanceCurve(StrEnum):
+    """Krzywa wykresu bilansu mocy, kolejność wyliczenia to kolejność checkboxów, legendy i etykiety wartości."""
+
+    SUPPLIED = "supplied"
+    SOURCE = "source"
+    HEATER = "heater"
+    LOST = "lost"
+    SURFACE = "surface"
+    EDGES = "edges"
+    ENERGY_RATE = "energy_rate"
+
+
+class ChangeEffect(StrEnum):
+    """Skutek zmiany ustawienia: restart symulacji, zmiana na żywo albo zmiana od następnego startu."""
+
+    RESTART = auto()
+    LIVE = auto()
+    NEXT_START = auto()
+
+
+class SettingKey(StrEnum):
+    """Ustawienie, które użytkownik może zmienić w trakcie animacji."""
+
+    SCENARIO = auto()
+    MATERIAL = auto()
+    GRID_NODES = auto()
+    TIME_STEP = auto()
+    TEMPO = auto()
+    PLATE_WIDTH = auto()
+    PLATE_HEIGHT = auto()
+    THICKNESS = auto()
+    INITIAL_TEMPERATURE = auto()
+    AMBIENT_TEMPERATURE = auto()
+    HEAT_TRANSFER = auto()
+    SOURCE_PROFILE = auto()
+    SOURCE_POWER = auto()
+    SOURCE_SIZE = auto()
+    SOURCE_CENTER_X = auto()
+    SOURCE_CENTER_Y = auto()
+    CYCLE_ON = auto()
+    CYCLE_OFF = auto()
+    HEATER_POWER = auto()
+    HEATER_RADIUS = auto()
+
+
+@dataclass(frozen=True)
+class SliderRange:
+    """Zakres suwaka: dolna i górna granica oraz informacja, czy suwak działa w skali logarytmicznej."""
+
+    low: float
+    high: float
+    log_scale: bool
+
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 """Korzeń repozytorium, liczony od położenia pakietu."""
@@ -81,9 +159,6 @@ COLOR_SPAN_MIN_K = 10.0
 
 AUTO_COLOR_SPAN_MIN = 0.01
 """Minimalna rozpiętość automatycznej skali kolorów, poszerzana symetrycznie przy polu jednorodnym."""
-
-ACADEMIC_COLOR_RANGE = ColorRange(0.0, 1.0)
-"""Stała skala kolorów scenariusza akademickiego."""
 
 SURFACE_MAX_NODES = 200
 """Najwięcej węzłów na bok powierzchni 3D, gęstsze pole jest przerzedzane."""
@@ -165,7 +240,6 @@ GRID_NODES_MIN: Mapping[ScenarioKind, int] = {
     ScenarioKind.HEATING_PLATE: 20,
 }
 """Najmniejsza liczba węzłów na dłuższym boku w każdym scenariuszu."""
-
 _SI_TIME_STEP_RANGE = SliderRange(1e-3, 10.0, True)
 _SI_TEMPO_RANGE = SliderRange(1e-3, 100.0, True)
 

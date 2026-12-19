@@ -1,55 +1,32 @@
 """Sesja symulacji: jedyne miejsce stanu, które spina ustawienia, buildery, solver i reguły domenowe w przebieg klatki."""
 
+import math
 from collections.abc import Mapping
 from dataclasses import dataclass, replace
 from typing import Any
 
 import numpy as np
 
-from heat2d.grid import (
-    build_academic_coefficients,
-    build_grid,
-    build_heater_power,
-    build_initial_field,
-    build_plate_coefficients,
-    build_probe_points,
-    build_source_distribution,
-)
-from heat2d.model import (
-    ChangeEffect,
-    ColorRange,
-    FrameResult,
-    Grid,
-    HeaterInput,
-    HeaterSettings,
-    Material,
-    PlateCoefficients,
-    PlateSettings,
-    ProbePoint,
-    ScenarioKind,
-    ScenarioSettings,
-    SettingKey,
-    SimulationConfig,
-    SourceProfile,
-    SourceSettings,
-)
+from heat2d.grid import Grid, ProbePoint, build_grid, build_heater_power, build_initial_field, build_probe_points, build_source_distribution
+from heat2d.model import ColorRange, FrameResult, HeaterInput, HeaterSettings, Material, PlateSettings, ScenarioSettings, SimulationConfig, SourceSettings
 from heat2d.physics import (
+    PlateCoefficients,
+    build_academic_coefficients,
+    build_plate_coefficients,
     resolve_error_norms,
     resolve_exact_academic,
-    resolve_fixed_color_range,
     resolve_heat_loss_split_w,
     resolve_heat_transfer_max,
-    resolve_heater_mode,
     resolve_over_limit,
     resolve_plate_energy_j,
     resolve_source_in_plate,
     resolve_source_power_w,
-    resolve_steps_for_frame,
 )
-from heat2d.settings import ACADEMIC_COLOR_RANGE, ACADEMIC_SIDE, CHANGE_EFFECTS, HEATER_SCENARIOS, STARTUP_SCENARIO
+from heat2d.settings import ACADEMIC_SIDE, AUTO_COLOR_SPAN_MIN, CHANGE_EFFECTS, COLOR_SPAN_MIN_K, HEATER_SCENARIOS, STARTUP_SCENARIO, ChangeEffect, ScenarioKind, SettingKey, SourceProfile
 from heat2d.solver import CrankNicolsonSolver, build_crank_nicolson_solver
 
 _SCENARIO_FIELDS = {SettingKey.GRID_NODES: "grid_nodes", SettingKey.TIME_STEP: "time_step", SettingKey.TEMPO: "tempo"}
+
 _PLATE_FIELDS = {
     SettingKey.MATERIAL: "material_key",
     SettingKey.PLATE_WIDTH: "width_m",
@@ -59,6 +36,7 @@ _PLATE_FIELDS = {
     SettingKey.AMBIENT_TEMPERATURE: "ambient_temperature_c",
     SettingKey.HEAT_TRANSFER: "heat_transfer_w_m2k",
 }
+
 _SOURCE_FIELDS = {
     SettingKey.SOURCE_PROFILE: "profile",
     SettingKey.SOURCE_POWER: "power_w",
@@ -70,6 +48,10 @@ _SOURCE_FIELDS = {
 }
 _HEATER_FIELDS = {SettingKey.HEATER_POWER: "power_w", SettingKey.HEATER_RADIUS: "radius_m"}
 _SOLVER_KEYS = frozenset({SettingKey.MATERIAL, SettingKey.HEAT_TRANSFER, SettingKey.THICKNESS, SettingKey.AMBIENT_TEMPERATURE, SettingKey.TIME_STEP})
+
+ACADEMIC_COLOR_RANGE = ColorRange(0.0, 1.0)
+"""Stała skala kolorów scenariusza akademickiego."""
+_STEP_ROUNDING_TOLERANCE = 1e-9
 
 
 @dataclass(frozen=True)
@@ -92,6 +74,66 @@ def _replace_field[R](record: R, field_name: str, value: object) -> R:
     """
     changes: dict[str, Any] = {field_name: value}
     return replace(record, **changes)  # type: ignore[type-var]  # R to zawsze rekord dataclass z model.py
+
+
+def resolve_steps_for_frame(time_debt: float, tempo: float, time_step: float) -> tuple[int, float]:
+    """Liczy, ile kroków czasu wykonać w tej klatce, i nowy dług czasu przenoszony na następną klatkę.
+
+    Każda klatka przesuwa czas o `tempo`. Wykonuje się tyle pełnych kroków `time_step`, ile mieści się w długu
+    z poprzednich klatek plus `tempo`, z tolerancją `1e-9 * time_step` na błąd zaokrąglenia. Ułamek kroku,
+    który się nie zmieścił, przechodzi na następną klatkę, więc średnio czas płynie dokładnie z tempem.
+    """
+    available = time_debt + tempo
+    steps = math.floor(available / time_step + _STEP_ROUNDING_TOLERANCE)
+    return steps, available - steps * time_step
+
+
+def resolve_fixed_color_range(previous: ColorRange | None, field: np.ndarray, ambient_c: float, initial_c: float) -> ColorRange:
+    """Wyznacza stałą skalę kolorów, która nigdy się nie zawęża.
+
+    Przy starcie (`previous is None`) zakres obejmuje temperaturę otoczenia, temperaturę początkową i bieżące pole.
+    Potem zakres tylko się rozszerza: w górę przy wyższej temperaturze, w dół przy płytce albo otoczeniu chłodniejszym
+    od dotychczasowego minimum. Rozpiętość jest zawsze co najmniej `COLOR_SPAN_MIN_K`, poszerzana w górę od dolnej granicy.
+    """
+    field_low = float(np.min(field))
+    field_high = float(np.max(field))
+    if previous is None:
+        low = min(ambient_c, initial_c, field_low)
+        high = max(ambient_c, initial_c, field_high)
+    else:
+        low = min(previous.low, ambient_c, field_low)
+        high = max(previous.high, ambient_c, field_high)
+    return ColorRange(low, max(high, low + COLOR_SPAN_MIN_K))
+
+
+def resolve_auto_color_range(field: np.ndarray) -> ColorRange:
+    """Wyznacza automatyczną skalę kolorów z minimum i maksimum bieżącego pola.
+
+    Gdy rozpiętość jest mniejsza od `AUTO_COLOR_SPAN_MIN` (pole prawie jednorodne), zakres jest symetrycznie
+    poszerzany wokół środka do tej rozpiętości, bo zerowej rozpiętości nie da się narysować.
+    """
+    low = float(np.min(field))
+    high = float(np.max(field))
+    if high - low >= AUTO_COLOR_SPAN_MIN:
+        return ColorRange(low, high)
+    middle = (low + high) / 2
+    return ColorRange(middle - AUTO_COLOR_SPAN_MIN / 2, middle + AUTO_COLOR_SPAN_MIN / 2)
+
+
+def resolve_heater_mode(previous_mode: bool, old_kind: ScenarioKind | None, new_kind: ScenarioKind) -> bool:
+    """Rozstrzyga, czy tryb nagrzewnicy jest włączony po przejściu ze scenariusza `old_kind` do `new_kind`.
+
+    Scenariusz bez nagrzewnicy (akademicki) zawsze ją wyłącza. Wejście do płytki do grzania włącza tryb,
+    a wyjście z niej do innego scenariusza wyłącza. Pozostałe przejścia zachowują poprzedni stan.
+    `old_kind is None` oznacza start aplikacji.
+    """
+    if new_kind not in HEATER_SCENARIOS:
+        return False
+    if new_kind == ScenarioKind.HEATING_PLATE and old_kind != ScenarioKind.HEATING_PLATE:
+        return True
+    if old_kind == ScenarioKind.HEATING_PLATE and new_kind != ScenarioKind.HEATING_PLATE:
+        return False
+    return previous_mode
 
 
 class SimulationSession:

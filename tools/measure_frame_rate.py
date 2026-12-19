@@ -12,8 +12,7 @@ from PySide6.QtWidgets import QApplication
 
 from heat2d.config_file import fetch_simulation_config
 from heat2d.gui.window import MainWindow
-from heat2d.model import BalanceCurve, ScenarioKind, SettingKey
-from heat2d.settings import DEFAULT_CONFIG_PATH
+from heat2d.settings import DEFAULT_CONFIG_PATH, BalanceCurve, ScenarioKind, SettingKey
 
 _MEASURED_SCENARIO = ScenarioKind.HEATING_PLATE
 _USAGE = "Użycie: python tools/measure_frame_rate.py N [N ...], gdzie N to liczba węzłów na dłuższym boku siatki."

@@ -5,7 +5,7 @@ from pathlib import Path
 
 from PySide6.QtWidgets import QWidget
 
-from heat2d.model import ScenarioKind
+from heat2d.settings import ScenarioKind
 
 
 class ExportError(RuntimeError):

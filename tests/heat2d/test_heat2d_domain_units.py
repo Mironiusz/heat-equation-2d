@@ -6,24 +6,23 @@ from dataclasses import replace
 import numpy as np
 import pytest
 
-from heat2d.grid import build_grid, build_plate_coefficients
-from heat2d.model import BalanceCurve, ColorRange, FrameResult, PlateSettings, ScenarioKind, SimulationConfig, SourceProfile, SourceSettings
+from heat2d.grid import build_grid
+from heat2d.model import ColorRange, FrameResult, PlateSettings, SimulationConfig, SourceSettings
 from heat2d.physics import (
-    resolve_auto_color_range,
+    build_plate_coefficients,
     resolve_error_norms,
     resolve_exact_academic,
-    resolve_fixed_color_range,
     resolve_heat_loss_split_w,
     resolve_heat_loss_w,
     resolve_heat_transfer_max,
-    resolve_heater_mode,
     resolve_over_limit,
     resolve_plate_energy_j,
     resolve_power_balance,
     resolve_source_in_plate,
     resolve_source_power_w,
-    resolve_steps_for_frame,
 )
+from heat2d.settings import BalanceCurve, ScenarioKind, SourceProfile
+from heat2d.simulation import resolve_auto_color_range, resolve_fixed_color_range, resolve_heater_mode, resolve_steps_for_frame
 
 _CYCLE_SOURCE = SourceSettings(power_w=5.0, profile=SourceProfile.CYCLE, size_m=0.02, center_x_m=0.05, center_y_m=0.05, cycle_on_s=60.0, cycle_off_s=40.0)
 _PLATE = PlateSettings("aluminum", 0.10, 0.08, 0.002, 20.0, 20.0, 10.0)

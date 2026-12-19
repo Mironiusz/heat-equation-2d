@@ -6,26 +6,11 @@ Scenariusz akademicki jest bezwymiarowy i używa tych samych rekordów z jednost
 
 from collections.abc import Mapping
 from dataclasses import dataclass
-from enum import StrEnum, auto
-from functools import cached_property
+from enum import StrEnum
 
 import numpy as np
 
-
-class ScenarioKind(StrEnum):
-    """Rodzaj scenariusza symulacji, wartość jest kluczem sekcji w pliku konfiguracyjnym."""
-
-    ACADEMIC = "academic"
-    COOLING = "cooling"
-    HEATED_ELEMENT = "heated_element"
-    HEATING_PLATE = "heating_plate"
-
-
-class SourceProfile(StrEnum):
-    """Profil mocy źródła elementu: stała moc albo cykl włącz/wyłącz."""
-
-    CONSTANT = "constant"
-    CYCLE = "cycle"
+from heat2d.settings import ScenarioKind, SourceProfile
 
 
 class LimitKind(StrEnum):
@@ -33,67 +18,6 @@ class LimitKind(StrEnum):
 
     MELTING = "topnienie"
     GLASS_TRANSITION = "zeszklenie"
-
-
-class ColorScaleMode(StrEnum):
-    """Tryb skali kolorów mapy ciepła i wysokości powierzchni 3D."""
-
-    FIXED = "stala"
-    AUTO = "automatyczna"
-
-
-class BalanceCurve(StrEnum):
-    """Krzywa wykresu bilansu mocy, kolejność wyliczenia to kolejność checkboxów, legendy i etykiety wartości."""
-
-    SUPPLIED = "supplied"
-    SOURCE = "source"
-    HEATER = "heater"
-    LOST = "lost"
-    SURFACE = "surface"
-    EDGES = "edges"
-    ENERGY_RATE = "energy_rate"
-
-
-class ChangeEffect(StrEnum):
-    """Skutek zmiany ustawienia: restart symulacji, zmiana na żywo albo zmiana od następnego startu."""
-
-    RESTART = auto()
-    LIVE = auto()
-    NEXT_START = auto()
-
-
-class SettingKey(StrEnum):
-    """Ustawienie, które użytkownik może zmienić w trakcie animacji."""
-
-    SCENARIO = auto()
-    MATERIAL = auto()
-    GRID_NODES = auto()
-    TIME_STEP = auto()
-    TEMPO = auto()
-    PLATE_WIDTH = auto()
-    PLATE_HEIGHT = auto()
-    THICKNESS = auto()
-    INITIAL_TEMPERATURE = auto()
-    AMBIENT_TEMPERATURE = auto()
-    HEAT_TRANSFER = auto()
-    SOURCE_PROFILE = auto()
-    SOURCE_POWER = auto()
-    SOURCE_SIZE = auto()
-    SOURCE_CENTER_X = auto()
-    SOURCE_CENTER_Y = auto()
-    CYCLE_ON = auto()
-    CYCLE_OFF = auto()
-    HEATER_POWER = auto()
-    HEATER_RADIUS = auto()
-
-
-@dataclass(frozen=True)
-class SliderRange:
-    """Zakres suwaka: dolna i górna granica oraz informacja, czy suwak działa w skali logarytmicznej."""
-
-    low: float
-    high: float
-    log_scale: bool
 
 
 @dataclass(frozen=True)
@@ -178,82 +102,6 @@ class SimulationConfig:
     materials: Mapping[str, Material]
     scenarios: Mapping[ScenarioKind, ScenarioSettings]
     heater: HeaterSettings
-
-
-@dataclass(frozen=True)
-class Grid:
-    """Prostokątna siatka węzłów z wagami trapezowymi 1D w obu kierunkach.
-
-    Pole temperatury ma kształt `(len(x_m), len(y_m))`, pierwszy indeks biegnie wzdłuż osi x.
-    `dirichlet` oznacza zadaną temperaturę 0 na brzegu (scenariusz akademicki).
-    """
-
-    x_m: np.ndarray
-    y_m: np.ndarray
-    weights_x: np.ndarray
-    weights_y: np.ndarray
-    dirichlet: bool
-
-    @property
-    def shape(self) -> tuple[int, int]:
-        """Kształt pola temperatury na tej siatce."""
-        return (self.x_m.size, self.y_m.size)
-
-    @property
-    def spacing_x(self) -> float:
-        """Odległość między sąsiednimi węzłami wzdłuż osi x."""
-        return float(self.x_m[1] - self.x_m[0])
-
-    @property
-    def spacing_y(self) -> float:
-        """Odległość między sąsiednimi węzłami wzdłuż osi y."""
-        return float(self.y_m[1] - self.y_m[0])
-
-    @cached_property
-    def area_weights(self) -> np.ndarray:
-        """Pole komórki przypisanej każdemu węzłowi (iloczyn wag trapezowych), w m^2.
-
-        Liczone raz na siatkę, bo sesja używa go w każdym kroku czasu.
-        """
-        return np.outer(self.weights_x, self.weights_y)
-
-    @cached_property
-    def edge_lengths(self) -> np.ndarray:
-        """Długość brzegu płytki przypisana każdemu węzłowi, w m.
-
-        Węzły wnętrza mają 0, węzły krawędzi połowę odległości do sąsiadów wzdłuż krawędzi,
-        a róg dostaje sumę udziałów z obu krawędzi, które się w nim spotykają. Liczone raz na siatkę.
-        """
-        lengths = np.zeros(self.shape)
-        lengths[0, :] += self.weights_y
-        lengths[-1, :] += self.weights_y
-        lengths[:, 0] += self.weights_x
-        lengths[:, -1] += self.weights_x
-        return lengths
-
-
-@dataclass(frozen=True)
-class PlateCoefficients:
-    """Współczynniki równania węzłowego cienkiej płytki.
-
-    `heat_capacity` = rho * c * d [J/(m^2 K)], `conductance` = k * d [W/K], `surface_loss` = 2 * h [W/(m^2 K)],
-    `edge_loss` = h * d [W/(m K)], `ambient_c` = temperatura otoczenia. Dla scenariusza akademickiego (1, 1, 0, 0, 0).
-    """
-
-    heat_capacity: float
-    conductance: float
-    surface_loss: float
-    edge_loss: float
-    ambient_c: float
-
-
-@dataclass(frozen=True)
-class ProbePoint:
-    """Punkt kontrolny wykresu w czasie: opis i indeksy najbliższego węzła siatki."""
-
-    label: str
-    index_x: int
-    index_y: int
 
 
 @dataclass(frozen=True)
