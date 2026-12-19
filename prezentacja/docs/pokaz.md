@@ -1,7 +1,5 @@
 # Przygotowanie do pokazu
 
-Stan dokumentu: 2026-12-15
-
 ## Pliki na pendrive
 
 `npm run build`, a po nim `npm run pdf`. Build czyści `dist/`, więc PDF-y trzeba robić po każdym buildzie.

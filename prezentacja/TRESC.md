@@ -1,7 +1,5 @@
 # Treść prezentacji
 
-Stan dokumentu: 2026-12-15, propozycja agenta do przeredagowania
-
 Ten plik jest źródłem prawdy o treści. Zmiany robimy tutaj, a agent przenosi je do slajdów w `src/slides/`.
 
 - Nagłówek slajdu to numer, tytuł widoczny na slajdzie i czas.

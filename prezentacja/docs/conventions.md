@@ -1,7 +1,5 @@
 # Jak pisać slajdy i filmy
 
-Stan dokumentu: 2026-12-15
-
 Najszybsza droga do nowego slajdu to skopiowanie najbliższego gotowego z `src/slides/`.
 
 | Slajd           | Pokazuje                                                                    |

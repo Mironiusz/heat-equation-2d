@@ -1,7 +1,5 @@
 # Decyzje
 
-Stan dokumentu: 2026-12-15
-
 ## D-001: reveal.js i GSAP, jedno kliknięcie to jeden krok
 
 Rdzeń pochodzi z silnika poprzednich prezentacji autora. reveal.js daje slajdy, okno prezentera, przegląd i druk, a GSAP osie czasu. Każdy krok to niewidoczny fragment reveal.js, więc stan slajdu wynika tylko z liczby kliknięć. Krok do przodu jest animowany, a krok wstecz i skok ustawiają stan od razu.
