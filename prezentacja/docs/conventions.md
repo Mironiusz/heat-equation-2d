@@ -91,19 +91,19 @@ Gotowe kształty: `strokePath`, `strokeFrame`, `drawDot`, `drawArrow`, `drawGrid
 
 Nowy film z solvera albo z okna aplikacji:
 
-1. Funkcja `render_...(output: Path)` w `filmy/filmy_zjawisko.py` albo `filmy/filmy_program.py`, zależnie od części prezentacji.
+1. Funkcja `render_...(output: Path)` w `filmy/zjawisko.py` albo `filmy/program.py`, zależnie od części prezentacji.
 2. Wpis w `RENDERERS` w `filmy/__main__.py`, pod `id` slajdu.
 3. `make films FILMS="nazwa"` w katalogu głównym repo.
 4. Import pliku `.webm` w slajdzie.
 
-| Plik                 | Daje                                                                                                   |
-| -------------------- | ------------------------------------------------------------------------------------------------------ |
-| `filmy_solver.py`    | sesję symulacji i jej klatki, malowanie pola albo kilku pól obok siebie, kontrolę liczb i zapis JSON-a |
-| `filmy_aplikacja.py` | nagranie całego okna aplikacji ze sterowaną myszą i pauzą, klatka po klatce                            |
-| `filmy_panele.py`    | pojedyncze panele aplikacji, powiększone i złożone w jedną klatkę, żeby napisy było widać z końca sali |
-| `filmy_palnik.py`    | ruch palnika po łuku, po kółku, po znakach wzoru i po literach napisu                                  |
+| Plik           | Daje                                                                                                   |
+| -------------- | ------------------------------------------------------------------------------------------------------ |
+| `sesja.py`     | sesję symulacji i jej klatki, malowanie pola albo kilku pól obok siebie, kontrolę liczb i zapis JSON-a |
+| `aplikacja.py` | nagranie całego okna aplikacji ze sterowaną myszą i pauzą, klatka po klatce                            |
+| `panele.py`    | pojedyncze panele aplikacji, powiększone i złożone w jedną klatkę, żeby napisy było widać z końca sali |
+| `palnik.py`    | ruch palnika po łuku, po kółku, po znakach wzoru i po literach napisu                                  |
 
-Liczba z filmu, która stoi też na slajdzie, musi przejść przez `require_rounded`. Gdy po zaokrągleniu wychodzi co innego, film nie powstanie. `resolve_mark_s` znajduje sekundę filmu, w której coś ma się pojawić na slajdzie, np. minutę od włączenia wentylatora.
+Liczba z filmu, która stoi też na slajdzie, musi przejść przez `require_rounded`. Gdy po zaokrągleniu wychodzi co innego, film nie powstanie. `film_second` znajduje sekundę filmu, w której coś ma się pojawić na slajdzie, np. minutę od włączenia wentylatora.
 
 Wykresy aplikacji same dopasowują osie do danych. Dopóki cała płytka ma temperaturę otoczenia, pokazują błędy zaokrągleń rozciągnięte na całą wysokość. Dlatego w filmach z samych paneli osie są ustawione na sztywno, a w nagraniach okna palnik rusza zaraz po pierwszej klatce albo suwaki jadą na pauzie.
 

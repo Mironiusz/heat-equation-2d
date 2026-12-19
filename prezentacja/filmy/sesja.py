@@ -6,10 +6,10 @@ from pathlib import Path
 
 import numpy as np
 import pyqtgraph as pg
-from filmy_encoder import FRAMES_PER_SECOND
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QImage, QPainter
 
+from encoder import FRAMES_PER_SECOND
 from heat2d.config_file import load_config
 from heat2d.model import ColorRange, FrameResult, HeaterInput
 from heat2d.settings import COLORMAP_NAME, DEFAULT_CONFIG_PATH, HEATER_SCENARIOS, SettingKey
@@ -22,7 +22,7 @@ _COLOR_LEVELS = 1024
 _LOOKUP = pg.colormap.get(COLORMAP_NAME).getLookupTable(0.0, 1.0, _COLOR_LEVELS)
 
 
-def build_session(changes: Mapping[SettingKey, float | str]) -> SimulationSession:
+def start_session(changes: Mapping[SettingKey, float | str]) -> SimulationSession:
     """Zwraca sesję aplikacji z wpisanymi ustawieniami, gotową do `advance_frame`, z włączoną nagrzewnicą tam, gdzie działa.
 
     Zmiana scenariusza musi stać w `changes` pierwsza, bo kolejne ustawienia trafiają do bieżącego scenariusza.
@@ -41,9 +41,7 @@ def iterate_frames(session: SimulationSession, heaters: Iterable[HeaterInput]) -
         yield session.advance_frame(heater)
 
 
-def build_heat_image(
-    field: np.ndarray, color_range: ColorRange, width: int, height: int, brightness: float = 1.0
-) -> QImage:
+def heat_image(field: np.ndarray, color_range: ColorRange, width: int, height: int, brightness: float = 1.0) -> QImage:
     """Maluje pole temperatury kolormapą aplikacji w obrazie `width x height`. `brightness` poniżej 1 przyciemnia klatkę."""
     level = (field.T[::-1] - color_range.low) / (color_range.high - color_range.low)
     colors = _LOOKUP[(np.clip(level, 0.0, 1.0) * brightness * (_COLOR_LEVELS - 1)).astype(int)].astype(np.uint8)
@@ -52,14 +50,14 @@ def build_heat_image(
     return image.scaled(width, height, Qt.AspectRatioMode.IgnoreAspectRatio, Qt.TransformationMode.SmoothTransformation)
 
 
-def build_heat_row(fields: Sequence[np.ndarray], color_range: ColorRange, size: tuple[int, int], gap: int) -> QImage:
+def heat_row(fields: Sequence[np.ndarray], color_range: ColorRange, size: tuple[int, int], gap: int) -> QImage:
     """Maluje kilka pól obok siebie w tej samej skali kolorów. `size` to szerokość i wysokość jednego pola, a `gap` odstęp między polami."""
     width, height = size
     canvas = QImage(len(fields) * (width + gap) - gap, height, QImage.Format.Format_RGB888)
     canvas.fill(Qt.GlobalColor.black)
     painter = QPainter(canvas)
     for i, field in enumerate(fields):
-        painter.drawImage(i * (width + gap), 0, build_heat_image(field, color_range, width, height))
+        painter.drawImage(i * (width + gap), 0, heat_image(field, color_range, width, height))
     painter.end()
     return canvas
 
@@ -70,7 +68,7 @@ def require_rounded(label: str, actual: float, shown: float, digits: int) -> Non
         raise ValueError(f"{label}: wyszło {actual:.{digits + 2}f}, a na slajdzie stoi {shown}")
 
 
-def resolve_mark_s(values: Sequence[float], threshold: float) -> float:
+def film_second(values: Sequence[float], threshold: float) -> float:
     """Zwraca sekundę filmu, w której wartość klatki pierwszy raz sięga `threshold`. Gdy nie sięga nigdy, zgłasza `ValueError`."""
     reached = [k for k, value in enumerate(values) if value >= threshold]
     if not reached:

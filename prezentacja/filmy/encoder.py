@@ -16,7 +16,7 @@ FRAMES_PER_SECOND = 30
 _JPEG_QUALITY = 97
 
 
-def resolve_ffmpeg() -> Path:
+def find_ffmpeg() -> Path:
     """Zwraca ścieżkę do ffmpega z najnowszej instalacji Playwrighta.
 
     Gdy go nie ma, zgłasza `FileNotFoundError` z poleceniem, które go instaluje.
@@ -56,7 +56,7 @@ class FilmWriter:
             "yuv420p",
         ]
         self._process = subprocess.Popen(
-            [str(resolve_ffmpeg()), "-y", "-loglevel", "error", *source, *codec, str(path)], stdin=subprocess.PIPE
+            [str(find_ffmpeg()), "-y", "-loglevel", "error", *source, *codec, str(path)], stdin=subprocess.PIPE
         )
 
     def __enter__(self) -> Self:

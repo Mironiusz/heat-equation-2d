@@ -26,7 +26,7 @@ MathJax składa wzory przy starcie strony, a nie przy buildzie, więc w `dist/in
 
 Filmy renderuje kod z `heat2d`, a nie osobna animacja, więc pokazują to, co liczy projekt. Koduje je ffmpeg, który przychodzi z Playwrightem, żeby nie dokładać zależności systemowej. Ta wersja ffmpega umie tylko VP8 w WebM, a to odtwarzają Chrome, Edge i Firefox.
 
-`filmy_aplikacja.py` sięga do prywatnych części okna (`_fps_label`, `_heat_map._plot`, `_timer`, `_on_frame`), bo aplikacja nie ma publicznego interfejsu do sterowania myszą ani do liczenia po jednej klatce. `filmy_zjawisko.py` z tego samego powodu bierze `_plot_item` wykresów, żeby ustawić osie i przenieść legendę. Zmiana tych nazw zepsuje nagrywanie, ale gotowych filmów nie ruszy.
+`aplikacja.py` sięga do prywatnych części okna (`_fps_label`, `_heat_map._plot`, `_timer`, `_on_frame`), bo aplikacja nie ma publicznego interfejsu do sterowania myszą ani do liczenia po jednej klatce. `zjawisko.py` z tego samego powodu bierze `_plot_item` wykresów, żeby ustawić osie i przenieść legendę. Zmiana tych nazw zepsuje nagrywanie, ale gotowych filmów nie ruszy.
 
 Nagrywanie samo woła każdą klatkę okna. Gdy robił to timer okna, symulacja biegła dalej w czasie zapisu i na filmie brakowało jej kawałków.
 

@@ -9,10 +9,11 @@ import sys
 import time
 from pathlib import Path
 
-from filmy_program import render_application, render_fan, render_laminate, render_writing
-from filmy_zjawisko import render_balance, render_distance, render_materials, render_spots, render_title
 from PySide6.QtCore import QCoreApplication, Qt
 from PySide6.QtWidgets import QApplication
+
+from program import render_application, render_fan, render_laminate, render_writing
+from zjawisko import render_balance, render_distance, render_materials, render_spots, render_title
 
 OUTPUT_DIR = Path(__file__).resolve().parents[1] / "src" / "filmy"
 

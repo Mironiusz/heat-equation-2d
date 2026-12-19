@@ -4,26 +4,26 @@ from dataclasses import replace
 from pathlib import Path
 
 import numpy as np
-from filmy_encoder import FRAMES_PER_SECOND, FilmWriter
-from filmy_palnik import build_circle, build_heater_path, build_symbol_strokes
-from filmy_panele import PanelPlace, compose_panels, create_panel
-from filmy_solver import (
-    IDLE_HEATER,
-    build_heat_image,
-    build_heat_row,
-    build_session,
-    iterate_frames,
-    require_rounded,
-    resolve_mark_s,
-    write_film_data,
-)
 from PySide6.QtCore import QRect, QSize
 from PySide6.QtGui import QImage
 
+from encoder import FRAMES_PER_SECOND, FilmWriter
 from heat2d.gui.panels import CENTIMETERS, HeatMapPanel, PowerBalancePanel, SurfacePanel, TimePlotMode, TimePlotPanel
 from heat2d.model import ColorRange, HeaterInput
 from heat2d.settings import ScenarioKind, SettingKey, SourceProfile
 from heat2d.simulation import SimulationSession
+from palnik import circle, heater_path, symbol_strokes
+from panele import PanelPlace, compose_panels, create_panel
+from sesja import (
+    IDLE_HEATER,
+    film_second,
+    heat_image,
+    heat_row,
+    iterate_frames,
+    require_rounded,
+    start_session,
+    write_film_data,
+)
 
 _FRAME_TIME = 1 / FRAMES_PER_SECOND
 
@@ -39,7 +39,7 @@ def render_title(output: Path) -> None:
     Rozpływanie jest przyspieszane coraz mocniej, a ostatnie klatki ciemnieją do czerni, więc film zapętla się bez szwu.
     """
     melt_frames, fade_frames = 210, 45
-    session = build_session(
+    session = start_session(
         {
             SettingKey.SCENARIO: str(ScenarioKind.HEATING_PLATE),
             SettingKey.MATERIAL: "stainless_304",
@@ -55,12 +55,12 @@ def render_title(output: Path) -> None:
     )
     color_range = ColorRange(20.0, 62.0)
     with FilmWriter(output / "tytul.webm", "5M") as writer:
-        for heater in build_heater_path(build_symbol_strokes(), speed=0.13, jump_frames=6):
-            writer.add(build_heat_image(session.advance_frame(heater).field, color_range, 1280, 720))
+        for heater in heater_path(symbol_strokes(), speed=0.13, jump_frames=6):
+            writer.add(heat_image(session.advance_frame(heater).field, color_range, 1280, 720))
         for k in range(melt_frames):
             session.apply_changes({SettingKey.TEMPO: _FRAME_TIME * (1 + 11 * k / melt_frames)})
             brightness = min(1.0, (melt_frames - k) / fade_frames)
-            writer.add(build_heat_image(session.advance_frame(IDLE_HEATER).field, color_range, 1280, 720, brightness))
+            writer.add(heat_image(session.advance_frame(IDLE_HEATER).field, color_range, 1280, 720, brightness))
 
 
 def render_spots(output: Path) -> None:
@@ -76,7 +76,7 @@ def render_spots(output: Path) -> None:
         (0.005, 60.0, (0.105, 0.135), 0.3),
     )
     seconds, checked_s = 10, 2
-    session = build_session(
+    session = start_session(
         {
             SettingKey.SCENARIO: str(ScenarioKind.HEATING_PLATE),
             SettingKey.MATERIAL: "stainless_304",
@@ -104,9 +104,7 @@ def render_spots(output: Path) -> None:
             for panel in (heat_map, surface):
                 panel.update_field(frame.field, color_range, session.grid)
             heat_map.apply_scene_changes()
-            excess.append(
-                [_resolve_temperature(session, frame.field, center) - color_range.low for _, _, center, _ in spots]
-            )
+            excess.append([_temperature(session, frame.field, center) - color_range.low for _, _, center, _ in spots])
             writer.add(compose_panels(places, 1440, 640))
     wide, _, narrow = (
         1 - after / before for before, after in zip(excess[0], excess[checked_s * FRAMES_PER_SECOND], strict=True)
@@ -124,7 +122,7 @@ def render_distance(output: Path) -> None:
     """
     heating = [HeaterInput(True, 0.0, 0.05)] * 30
     waiting = [IDLE_HEATER] * 334
-    session = build_session(
+    session = start_session(
         {
             SettingKey.SCENARIO: str(ScenarioKind.HEATING_PLATE),
             SettingKey.MATERIAL: "carbon_steel",
@@ -155,7 +153,7 @@ def render_distance(output: Path) -> None:
         require_rounded(f"odleglosc, {label}", times[peak], shown_s, 0)
     write_film_data(
         output / "odleglosc.json",
-        {"fps": FRAMES_PER_SECOND, "marks_s": [resolve_mark_s(times, times[peak]) for peak in peaks], "time_s": times},
+        {"fps": FRAMES_PER_SECOND, "marks_s": [film_second(times, times[peak]) for peak in peaks], "time_s": times},
     )
 
 
@@ -166,7 +164,7 @@ def render_materials(output: Path) -> None:
     """
     plates = (("copper", 41, 117, 0), ("stainless_304", 58, 4.0, 1), ("fr4", 110, 0.44, 2))
     sessions = [
-        build_session(
+        start_session(
             {
                 SettingKey.SCENARIO: str(ScenarioKind.HEATING_PLATE),
                 SettingKey.MATERIAL: key,
@@ -180,21 +178,19 @@ def render_materials(output: Path) -> None:
         )
         for key, *_ in plates
     ]
-    circle = build_circle((0.05, 0.05), radius_m=0.026, period_s=4.0, seconds=8.0)
+    heaters = circle((0.05, 0.05), radius_m=0.026, period_s=4.0, seconds=8.0)
     color_range = ColorRange(20.0, 80.0)
     hottest = []
     with FilmWriter(output / "materialy.webm", "5M") as writer:
-        for frames in zip(*(iterate_frames(session, circle) for session in sessions), strict=True):
-            writer.add(build_heat_row([frame.field for frame in frames], color_range, (440, 440), gap=60))
+        for frames in zip(*(iterate_frames(session, heaters) for session in sessions), strict=True):
+            writer.add(heat_row([frame.field for frame in frames], color_range, (440, 440), gap=60))
             hottest.append([round(frame.max_temperature, 2) for frame in frames])
 
     for session, temperature_c, (key, shown_c, shown_diffusivity, digits) in zip(
         sessions, hottest[-1], plates, strict=True
     ):
         require_rounded(f"materialy, {key}, temperatura", temperature_c, shown_c, 0)
-        require_rounded(
-            f"materialy, {key}, dyfuzyjność", _resolve_diffusivity_mm2_s(session), shown_diffusivity, digits
-        )
+        require_rounded(f"materialy, {key}, dyfuzyjność", _diffusivity_mm2_s(session), shown_diffusivity, digits)
     write_film_data(output / "materialy.json", {"fps": FRAMES_PER_SECOND, "max_temperature_c": hottest})
 
 
@@ -203,7 +199,7 @@ def render_balance(output: Path) -> None:
 
     Klatka filmu to 2 s symulacji, a dane do filmu to jej czas. Od tego stanu zaczyna się film `wentylator`.
     """
-    session = build_session(
+    session = start_session(
         {
             SettingKey.SCENARIO: str(ScenarioKind.HEATED_ELEMENT),
             SettingKey.SOURCE_PROFILE: str(SourceProfile.CONSTANT),
@@ -255,7 +251,7 @@ def _compose_map_and_plot(heat_map: HeatMapPanel, plot: TimePlotPanel | PowerBal
     return compose_panels([PanelPlace(heat_map, _MAP_PLACE), PanelPlace(plot, _PLOT_PLACE)], *_MAP_AND_PLOT_SIZE)
 
 
-def _resolve_diffusivity_mm2_s(session: SimulationSession) -> float:
+def _diffusivity_mm2_s(session: SimulationSession) -> float:
     """Dyfuzyjność materiału płytki w mm^2/s, policzona z przewodności, gęstości i ciepła właściwego."""
     material = session.material
     if material is None:
@@ -263,7 +259,7 @@ def _resolve_diffusivity_mm2_s(session: SimulationSession) -> float:
     return material.conductivity / (material.density * material.specific_heat) * 1e6
 
 
-def _resolve_temperature(session: SimulationSession, field: np.ndarray, point: tuple[float, float]) -> float:
+def _temperature(session: SimulationSession, field: np.ndarray, point: tuple[float, float]) -> float:
     """Temperatura pola w węźle siatki najbliższym punktowi płytki podanemu w metrach."""
     grid = session.grid
     return float(field[np.abs(grid.x_m - point[0]).argmin(), np.abs(grid.y_m - point[1]).argmin()])

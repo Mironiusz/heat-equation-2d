@@ -4,24 +4,24 @@ import math
 from pathlib import Path
 
 import numpy as np
-from filmy_aplikacja import ApplicationRecorder
-from filmy_encoder import FRAMES_PER_SECOND, FilmWriter
-from filmy_palnik import LETTER_GAP, build_heater_path, build_word_strokes
-from filmy_panele import PanelPlace, compose_panels, create_panel
-from filmy_solver import (
-    IDLE_HEATER,
-    build_heat_row,
-    build_session,
-    iterate_frames,
-    require_rounded,
-    resolve_mark_s,
-    write_film_data,
-)
 from PySide6.QtCore import QRect, QSize
 
+from aplikacja import ApplicationRecorder
+from encoder import FRAMES_PER_SECOND, FilmWriter
 from heat2d.gui.panels import PowerBalancePanel
 from heat2d.model import ColorRange, HeaterInput
 from heat2d.settings import ScenarioKind, SettingKey, SourceProfile
+from palnik import LETTER_GAP, heater_path, word_strokes
+from panele import PanelPlace, compose_panels, create_panel
+from sesja import (
+    IDLE_HEATER,
+    film_second,
+    heat_row,
+    iterate_frames,
+    require_rounded,
+    start_session,
+    write_film_data,
+)
 
 _FRAME_TIME = 1 / FRAMES_PER_SECOND
 
@@ -79,7 +79,7 @@ def render_fan(output: Path) -> None:
     cooling: list[dict[SettingKey, float | str]] = [{SettingKey.TIME_STEP: 0.5, SettingKey.TEMPO: 1.0}] * 300
 
     recorder = ApplicationRecorder(settings)
-    session = build_session(settings)
+    session = start_session(settings)
     balance = create_panel(PowerBalancePanel, QSize(1120, 630))
     for _ in range(round(warm_up_s / 2.0)):
         recorder.advance()
@@ -104,7 +104,7 @@ def render_fan(output: Path) -> None:
             hottest.append(round(frame.max_temperature, 1))
     recorder.close()
 
-    marks = [resolve_mark_s(times, after_s) for after_s in (0.0, 60.0, 300.0)]
+    marks = [film_second(times, after_s) for after_s in (0.0, 60.0, 300.0)]
     for mark_s, shown_c in zip(marks, (176, 74, 56), strict=True):
         require_rounded(f"wentylator, {mark_s} s filmu", hottest[round(mark_s * FRAMES_PER_SECOND)], shown_c, 0)
     write_film_data(
@@ -128,10 +128,10 @@ def render_writing(output: Path) -> None:
     plate_width, plate_height, margin, letter_height = 0.30, 0.15, 0.03, 0.085
     word = "HEAT"
     letter_width = (plate_width - 2 * margin) / (len(word) + LETTER_GAP * (len(word) - 1))
-    strokes = build_word_strokes(word, (margin, (plate_height - letter_height) / 2), (letter_width, letter_height))
-    writing = build_heater_path(strokes, speed=0.20, jump_frames=2)
+    strokes = word_strokes(word, (margin, (plate_height - letter_height) / 2), (letter_width, letter_height))
+    writing = heater_path(strokes, speed=0.20, jump_frames=2)
     sessions = [
-        build_session(
+        start_session(
             {
                 SettingKey.SCENARIO: str(ScenarioKind.HEATING_PLATE),
                 SettingKey.MATERIAL: key,
@@ -153,7 +153,7 @@ def render_writing(output: Path) -> None:
         for frames in zip(
             *(iterate_frames(session, [*writing, *[IDLE_HEATER] * 270]) for session in sessions), strict=True
         ):
-            writer.add(build_heat_row([frame.field for frame in frames], ColorRange(20.0, 45.0), (720, 360), gap=40))
+            writer.add(heat_row([frame.field for frame in frames], ColorRange(20.0, 45.0), (720, 360), gap=40))
             excess.append([float(frame.field[first_letter].max() - frame.field.mean()) for frame in frames])
     steel, copper = excess[len(writing)]
     if copper > steel / 3:
@@ -176,7 +176,7 @@ def render_laminate(output: Path) -> None:
     warnings, hottest = _record_steady_heating(
         output / "laminat.webm", {SettingKey.MATERIAL: "fr4", **settings}, spot, [], 100
     )
-    *_, copper = iterate_frames(build_session({SettingKey.MATERIAL: "copper", **settings}), [steady] * 100)
+    *_, copper = iterate_frames(start_session({SettingKey.MATERIAL: "copper", **settings}), [steady] * 100)
     require_rounded("laminat, miedź po 3 s", copper.max_temperature, 27, 0)
     if hottest[-1] <= 130 or not warnings[-1]:
         raise ValueError(
@@ -184,7 +184,7 @@ def render_laminate(output: Path) -> None:
         )
     write_film_data(
         output / "laminat.json",
-        {"fps": FRAMES_PER_SECOND, "marks_s": [resolve_mark_s(warnings, 1)], "max_temperature_c": hottest},
+        {"fps": FRAMES_PER_SECOND, "marks_s": [film_second(warnings, 1)], "max_temperature_c": hottest},
     )
 
     sliders: list[dict[SettingKey, float | str]] = [
@@ -206,7 +206,7 @@ def render_laminate(output: Path) -> None:
         raise ValueError(f"laminat-rekord: po 1 s jest {hottest[-1]} stopni, a na slajdzie stoi ponad 60 tysięcy")
     write_film_data(
         output / "laminat-rekord.json",
-        {"fps": FRAMES_PER_SECOND, "marks_s": [resolve_mark_s(hottest, sun_surface_c)], "max_temperature_c": hottest},
+        {"fps": FRAMES_PER_SECOND, "marks_s": [film_second(hottest, sun_surface_c)], "max_temperature_c": hottest},
     )
 
 
