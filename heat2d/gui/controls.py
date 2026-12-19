@@ -1,5 +1,3 @@
-"""Panel sterowania: suwak wartości i grupy kontrolek wszystkich opcji symulacji."""
-
 import math
 from collections.abc import Iterable, Mapping
 from enum import StrEnum
@@ -44,8 +42,6 @@ _COLOR_MODE_LABELS = {ColorScaleMode.FIXED: "stała", ColorScaleMode.AUTO: "auto
 
 
 class PanelName(StrEnum):
-    """Panel wizualizacji, którego widoczność da się przełączać."""
-
     MAP = "map"
     SURFACE = "surface"
     PLOT = "plot"
@@ -61,12 +57,12 @@ _PANEL_LABELS = {
 
 
 class ValueSlider(QWidget):
-    """Suwak jednego wiersza tabeli `SLIDERS` z etykietą wartości. Wartość jest w SI, etykieta w jednostce wiersza."""
+    """Wartość jest w SI, a etykieta w jednostce z wiersza tabeli."""
 
     value_changed = Signal(float)
 
     def __init__(self, row: Slider) -> None:
-        """Tworzy suwak bez wartości, którą razem z zakresem ustawia dopiero `show_value`."""
+        """Zakres i wartość ustawia dopiero `show_value`."""
         super().__init__()
         self._row = row
         self._range = Range(row.low, row.high)
@@ -83,7 +79,7 @@ class ValueSlider(QWidget):
         self._slider.valueChanged.connect(self._on_position)
 
     def show_value(self, value: float, bounds: Range, unit_name: str) -> None:
-        """Pokazuje wartość w zakresie `bounds` bez wysyłania sygnału."""
+        """Nie wysyła `value_changed`, bo pokazuje stan sesji, a nie ruch użytkownika."""
         self._range = bounds
         self._unit_name = unit_name
         self._value = bounds.clip(value)
@@ -94,7 +90,6 @@ class ValueSlider(QWidget):
         self._refresh_label()
 
     def value(self) -> float:
-        """Zwraca bieżącą wartość w SI."""
         return self._value
 
     def _position_count(self) -> int:
@@ -105,7 +100,6 @@ class ValueSlider(QWidget):
         return max(1, round(span * 10**self._row.decimals))
 
     def _to_position(self, value: float) -> int:
-        """Przelicza wartość na pozycję suwaka."""
         low, high = self._range.low, self._range.high
         if high <= low:
             return 0
@@ -114,31 +108,24 @@ class ValueSlider(QWidget):
         return round((value - low) / (high - low) * self._position_count())
 
     def _to_value(self, position: int) -> float:
-        """Przelicza pozycję suwaka na wartość."""
         low, high = self._range.low, self._range.high
         if self._row.decimals is None:
             return low * (high / low) ** (position / _LOG_POSITIONS)
         return low + (high - low) * position / self._position_count()
 
     def _on_position(self, position: int) -> None:
-        """Reaguje na ruch suwaka."""
         self._value = self._to_value(position)
         self._refresh_label()
         self.value_changed.emit(self._value)
 
     def _refresh_label(self) -> None:
-        """Pisze wartość z jednostką w etykiecie."""
         shown = self._value / self._row.unit.to_si
         text = f"{shown:.3g}" if self._row.decimals is None else f"{shown:.{self._row.decimals}f}"
         self._label.setText(f"{text} {self._unit_name}".strip())
 
 
 class ControlPanel(QWidget):
-    """Wszystkie kontrolki symulacji pogrupowane tematycznie.
-
-    Panel nie zmienia sesji sam: każda zmiana idzie sygnałem do okna, które zbiera zmiany i stosuje je
-    na początku następnej klatki, a potem woła `sync_to_session`, żeby panel pokazał stan sesji.
-    """
+    """Panel nie zmienia sesji sam. Wysyła sygnały do okna, a okno po zmianie woła `sync_to_session`."""
 
     setting_changed = Signal(object, object)
     play_toggled = Signal(bool)
@@ -151,7 +138,6 @@ class ControlPanel(QWidget):
     balance_curve_toggled = Signal(object, bool)
 
     def __init__(self, material_names: Mapping[str, str]) -> None:
-        """Buduje grupy kontrolek, a materiały do wyboru bierze z tabeli konfiguracji (klucz -> nazwa)."""
         super().__init__()
         self._syncing = False
         self._sliders: dict[SettingKey, ValueSlider] = {}
@@ -169,7 +155,6 @@ class ControlPanel(QWidget):
         layout.addStretch(1)
 
     def sync_to_session(self, session: SimulationSession, grid_limit_full: bool) -> None:
-        """Pokazuje stan sesji: wartości, dynamiczne zakresy i wyszarzenie kontrolek bieżącego scenariusza."""
         self._syncing = True
         kind = session.scenario
         settings = session.settings
@@ -193,49 +178,42 @@ class ControlPanel(QWidget):
         self._balance_group.setEnabled(settings.plate is not None)
         self._syncing = False
 
+    # trzy metody dla pomiaru FPS i filmów, działają jak kliknięcie użytkownika
     def set_grid_limit_full(self, full: bool) -> None:
-        """Przestawia przełącznik limitu siatki tak, jakby zrobił to użytkownik (używane przez narzędzie pomiaru FPS)."""
         (self._full_limit_radio if full else self._default_limit_radio).setChecked(True)
 
     def set_playing(self, playing: bool) -> None:
-        """Ustawia przycisk start/pauza tak, jakby kliknął go użytkownik."""
         self._play_button.setChecked(playing)
 
     def set_balance_curve_checked(self, curve: BalanceCurve, checked: bool) -> None:
-        """Przestawia checkbox krzywej bilansu tak, jakby zrobił to użytkownik (używane przez narzędzie pomiaru FPS)."""
         self._balance_checks[curve].setChecked(checked)
 
     def _add_slider(self, form: QFormLayout, key: SettingKey) -> None:
-        """Dodaje suwak do formularza i przekazuje jego zmiany jako `setting_changed`."""
         slider = ValueSlider(SLIDERS[key])
         self._sliders[key] = slider
         form.addRow(SLIDERS[key].label, slider)
         slider.value_changed.connect(lambda value: self._emit_setting(key, value))
 
     def _add_section(self, form: QFormLayout, section: Section) -> None:
-        """Dodaje wszystkie suwaki jednej sekcji tabeli `SLIDERS`."""
         for key, row in SLIDERS.items():
             if row.section == section:
                 self._add_slider(form, key)
 
     def _emit_setting(self, key: SettingKey, value: object) -> None:
-        """Wysyła zmianę ustawienia, chyba że kontrolka zmieniła się przez synchronizację z sesją."""
+        """Pomija zmiany, które przyszły z `sync_to_session`, a nie od użytkownika."""
         if not self._syncing:
             self.setting_changed.emit(key, value)
 
     def _build_combo(self, items: Iterable[tuple[str, str]]) -> QComboBox:
-        """Tworzy listę rozwijaną z par (wartość, polski opis), wartość jako napis trafia do danych elementu."""
         combo = QComboBox()
         for data, label in items:
             combo.addItem(label, str(data))
         return combo
 
     def _connect_combo(self, combo: QComboBox, key: SettingKey) -> None:
-        """Przekazuje wybór z listy jako zmianę ustawienia z wartością tekstową."""
         combo.currentIndexChanged.connect(lambda _index: self._emit_setting(key, str(combo.currentData())))
 
     def _build_scenario_group(self) -> QGroupBox:
-        """Grupa wyboru scenariusza."""
         group = QGroupBox("Scenariusz")
         layout = QVBoxLayout(group)
         self._scenario_combo = self._build_combo(SCENARIO_LABELS.items())
@@ -244,7 +222,6 @@ class ControlPanel(QWidget):
         return group
 
     def _build_playback_group(self) -> QGroupBox:
-        """Grupa odtwarzania: start i pauza, reset, tempo animacji."""
         group = QGroupBox("Odtwarzanie")
         form = QFormLayout(group)
         buttons = QHBoxLayout()
@@ -260,7 +237,6 @@ class ControlPanel(QWidget):
         return group
 
     def _build_numerics_group(self) -> QGroupBox:
-        """Grupa numeryki: siatka, przełącznik limitu siatki i krok czasu."""
         group = QGroupBox("Numeryka")
         form = QFormLayout(group)
         self._add_slider(form, SettingKey.GRID_NODES)
@@ -279,7 +255,6 @@ class ControlPanel(QWidget):
         return group
 
     def _build_plate_group(self, material_names: Mapping[str, str]) -> QGroupBox:
-        """Grupa materiału i płytki: materiał, wymiary, grubość, temperatury i współczynnik przejmowania ciepła."""
         self._plate_group = QGroupBox("Materiał i płytka")
         form = QFormLayout(self._plate_group)
         self._material_combo = self._build_combo(material_names.items())
@@ -289,7 +264,6 @@ class ControlPanel(QWidget):
         return self._plate_group
 
     def _build_source_group(self) -> QGroupBox:
-        """Grupa źródła elementu: profil, moc, bok, środek i czasy cyklu."""
         self._source_group = QGroupBox("Źródło elementu")
         form = QFormLayout(self._source_group)
         self._profile_combo = self._build_combo(_SOURCE_PROFILE_LABELS.items())
@@ -299,7 +273,6 @@ class ControlPanel(QWidget):
         return self._source_group
 
     def _build_heater_group(self) -> QGroupBox:
-        """Grupa nagrzewnicy: przełącznik trybu, moc i promień."""
         self._heater_group = QGroupBox("Nagrzewnica")
         form = QFormLayout(self._heater_group)
         self._heater_check = QCheckBox("Tryb nagrzewnicy (lewy przycisk na mapie grzeje)")
@@ -309,7 +282,6 @@ class ControlPanel(QWidget):
         return self._heater_group
 
     def _build_view_group(self) -> QGroupBox:
-        """Grupa widoku: widoczność czterech paneli i tryb skali kolorów."""
         group = QGroupBox("Widok")
         form = QFormLayout(group)
         for name, label in _PANEL_LABELS.items():
@@ -325,11 +297,6 @@ class ControlPanel(QWidget):
         return group
 
     def _build_balance_group(self) -> QGroupBox:
-        """Grupa krzywych bilansu mocy: siedem checkboxów w kolejności `BalanceCurve`, zaznaczone krzywe startowe.
-
-        Stan checkboxów to ustawienie widoku, więc restart i zmiana scenariusza go nie zmieniają, a w scenariuszu
-        akademickim grupa jest tylko wyszarzona.
-        """
         self._balance_group = QGroupBox("Krzywe bilansu")
         form = QFormLayout(self._balance_group)
         for curve in BalanceCurve:
@@ -341,7 +308,6 @@ class ControlPanel(QWidget):
         return self._balance_group
 
     def _build_export_group(self) -> QGroupBox:
-        """Grupa eksportu bieżącego widoku do PNG."""
         group = QGroupBox("Eksport")
         layout = QVBoxLayout(group)
         button = QPushButton("Zapisz widok do PNG (output/)")
@@ -350,20 +316,18 @@ class ControlPanel(QWidget):
         return group
 
     def _on_play_toggled(self, playing: bool) -> None:
-        """Zmienia napis przycisku i przekazuje stan odtwarzania."""
         self._play_button.setText("Pauza" if playing else "Start")
         self.play_toggled.emit(playing)
 
     def _on_grid_limit_toggled(self, full: bool) -> None:
-        """Przekazuje zmianę limitu siatki, a przy powrocie na 200 przy gęstszej siatce wysyła siatkę 200."""
         if self._syncing:
             return
+        # sprawdzone przed sygnałem, bo okno od razu obcina suwak do nowego zakresu
         shrink_grid = not full and self._sliders[SettingKey.GRID_NODES].value() > GRID_NODES_LIMIT_DEFAULT
         self.grid_limit_changed.emit(full)
         if shrink_grid:
             self.setting_changed.emit(SettingKey.GRID_NODES, float(GRID_NODES_LIMIT_DEFAULT))
 
     def _on_heater_toggled(self, enabled: bool) -> None:
-        """Przekazuje ręczne przełączenie trybu nagrzewnicy."""
         if not self._syncing:
             self.heater_mode_changed.emit(enabled)

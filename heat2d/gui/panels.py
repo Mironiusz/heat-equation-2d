@@ -1,5 +1,3 @@
-"""Panele wizualizacji: mapa ciepła z nagrzewnicą, powierzchnia 3D, wykres w czasie i bilans mocy."""
-
 import math
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
@@ -52,56 +50,41 @@ _SI_ONLY_TEXT = "Bilans mocy dotyczy scenariuszy SI: stygnięcia, elementu z grz
 
 @dataclass(frozen=True)
 class LengthUnit:
-    """Jednostka długości na osiach paneli: mnożnik z metrów (albo jednostek bezwymiarowych) i opis."""
+    """Jednostka osi, `scale` to mnożnik współrzędnych siatki."""
 
     scale: float
     label: str
 
 
 CENTIMETERS = LengthUnit(100.0, "cm")
-"""Osie scenariuszy SI w centymetrach."""
 
 DIMENSIONLESS = LengthUnit(1.0, "-")
-"""Osie scenariusza akademickiego bez jednostek."""
 
 
 def _join_readout(parts: Iterable[str]) -> str:
-    """Łączy wartości etykiety nad wykresem tak, żeby zawijanie łamało wiersz tylko między wartościami.
-
-    Etykieta zawija się, żeby nie rozpychać panelu w dolnym pasie. Twarde spacje nie pozwalają oddzielić nazwy, liczby
-    i jednostki, a łącznik bez szerokości po ukośniku nie pozwala złamać nazwy `dE/dt`.
-    """
+    """Wiersz zawija się tylko między wartościami. Twarde spacje trzymają razem liczbę i jednostkę,
+    a łącznik po ukośniku nazwę `dE/dt`."""
     return _READOUT_SEPARATOR.join(
         part.replace(" ", _NO_BREAK_SPACE).replace("/", "/" + _WORD_JOINER) for part in parts
     )
 
 
 def _colormap() -> pg.ColorMap:
-    """Zwraca kolormapę wspólną dla mapy ciepła i powierzchni 3D."""
     return pg.colormap.get(COLORMAP_NAME)
 
 
 def _apply_scene_changes(plot: pg.PlotWidget) -> None:
-    """Przelicza od razu autoskalowanie osi i odłożone zmiany sceny wykresu, które pyqtgraph i Qt robią dopiero później.
-
-    pyqtgraph przelicza autoskalowanie dopiero tuż przed malowaniem sceny (`prepareForPaint`), co zmienia scenę jeszcze
-    raz, a scena Qt przetwarza zmiany w zdarzeniu odłożonym do kolejki (`MetaCall`). Na Waylandzie każde takie zdarzenie
-    kończy się osobnym malowaniem i składaniem całego okna, więc bez tego okno malowało się kilka razy na klatkę.
-    """
+    """pyqtgraph przelicza osie dopiero przed malowaniem, a Qt odkłada zmiany sceny do kolejki. Na Waylandzie każda
+    taka zmiana malowała całe okno osobno. Dlatego obie rzeczy dzieją się tu od razu i okno maluje się raz na klatkę."""
     scene = plot.scene()
     scene.prepareForPaint()
     QCoreApplication.sendPostedEvents(scene, QEvent.Type.MetaCall)
 
 
 class HeatMapPanel(QWidget):
-    """Mapa ciepła płytki z paskiem kolorów i podświetleniem nagrzewnicy pod kursorem.
-
-    W trybie nagrzewnicy filtr zdarzeń na viewporcie wykresu śledzi kursor: ruch przesuwa koło, wciśnięcie lewego
-    przycisku w prostokącie płytki włącza grzanie, puszczenie wyłącza. Przesuwanie i zoom widoku myszą są wtedy wyłączone.
-    """
+    """W trybie nagrzewnicy mysz grzeje płytkę, zamiast przesuwać i przybliżać wykres."""
 
     def __init__(self) -> None:
-        """Buduje wykres z obrazem pola, paskiem kolorów i kołem nagrzewnicy."""
         super().__init__()
         self._plot = pg.PlotWidget()
         self._plot_item = self._plot.getPlotItem()
@@ -128,17 +111,13 @@ class HeatMapPanel(QWidget):
         self._plot.viewport().installEventFilter(self)
 
     def set_length_unit(self, unit: LengthUnit) -> None:
-        """Ustawia jednostkę osi, np. centymetry w scenariuszach SI i jednostki bezwymiarowe w akademickim.
-
-        Prostokąt obrazu zależy od jednostki, więc przy następnym `update_field` jest liczony od nowa.
-        """
         self._unit = unit
+        # wymusza nowy prostokąt obrazu przy następnym polu
         self._plate_size = (0.0, 0.0)
         self._plot_item.setLabel("bottom", f"x [{unit.label}]")
         self._plot_item.setLabel("left", f"y [{unit.label}]")
 
     def update_field(self, field: np.ndarray, color_range: ColorRange, grid: Grid) -> None:
-        """Rysuje pole temperatury w prostokącie płytki ze skalą kolorów `color_range`."""
         plate_size = (float(grid.x_m[-1]), float(grid.y_m[-1]))
         self._color_bar.setLevels((color_range.low, color_range.high))
         self._image.setImage(field, autoLevels=False)
@@ -148,11 +127,9 @@ class HeatMapPanel(QWidget):
             self._plot_item.autoRange()
 
     def apply_scene_changes(self) -> None:
-        """Przelicza zmiany sceny wykresu od razu, żeby mapa malowała się w tej samej rundzie co reszta okna."""
         _apply_scene_changes(self._plot)
 
     def set_heater_mode(self, enabled: bool, radius_m: float) -> None:
-        """Włącza albo wyłącza tryb nagrzewnicy i ustawia promień podświetlanego koła."""
         self._heater_mode = enabled
         self._radius_m = radius_m
         self._plot_item.setMouseEnabled(x=not enabled, y=not enabled)
@@ -161,7 +138,6 @@ class HeatMapPanel(QWidget):
         self._refresh_circle()
 
     def heater_input(self) -> HeaterInput:
-        """Zwraca stan nagrzewnicy: grzeje tylko w trybie nagrzewnicy, z wciśniętym przyciskiem i kursorem na płytce."""
         if self._cursor is None:
             return HeaterInput(False, 0.0, 0.0)
         x_m = self._cursor.x() / self._unit.scale
@@ -170,7 +146,7 @@ class HeatMapPanel(QWidget):
         return HeaterInput(self._heater_mode and self._pressed and on_plate, x_m, y_m)
 
     def eventFilter(self, watched: QObject, event: QEvent) -> bool:
-        """Obsługuje mysz na viewporcie mapy w trybie nagrzewnicy, a poza nim oddaje zdarzenia wykresowi."""
+        """`True` oznacza, że wykres nie dostanie już tego zdarzenia."""
         if not self._heater_mode:
             return False
         event_type = event.type()
@@ -194,7 +170,6 @@ class HeatMapPanel(QWidget):
         )
 
     def _refresh_circle(self) -> None:
-        """Ustawia koło nagrzewnicy pod kursorem, widoczne tylko w trybie nagrzewnicy, wypełnione w trakcie grzania."""
         visible = self._heater_mode and self._cursor is not None
         self._circle.setVisible(visible)
         if not visible or self._cursor is None:
@@ -205,18 +180,13 @@ class HeatMapPanel(QWidget):
 
 
 class SurfacePanel(QWidget):
-    """Powierzchnia 3D pola temperatury: wysokość i kolor z tej samej skali co mapa ciepła.
-
-    Pole gęstsze niż `SURFACE_MAX_NODES` na bok jest przerzedzane, żeby rysowanie nie zjadało klatek.
-    Powierzchnia nie ma cieniowania, więc `smooth=True` rysuje ją tak samo jak `smooth=False`, ale nie rozwija siatki
-    na osobne wierzchołki każdego trójkąta przy każdej klatce. Za to nie umie narysować siatki bez trójkątów, więc
-    powierzchnia jest ukryta do pierwszego `update_field`. Mysz obraca i przybliża widok, nie grzeje.
-    """
+    """Wysokość i kolor pochodzą z tej samej skali co na mapie ciepła."""
 
     def __init__(self) -> None:
-        """Buduje widok OpenGL z pustą, ukrytą powierzchnią."""
         super().__init__()
         self._view = gl.GLViewWidget()
+        # Bez cieniowania smooth=True wygląda tak samo jak False, a nie rozwija siatki na osobne wierzchołki trójkątów
+        # przy każdej klatce. Nie umie narysować pustej siatki, więc powierzchnia jest ukryta do pierwszych danych.
         self._surface = gl.GLSurfacePlotItem(computeNormals=False, smooth=True)
         self._surface.setVisible(False)
         self._view.addItem(self._surface)
@@ -228,12 +198,11 @@ class SurfacePanel(QWidget):
         layout.addWidget(self._view)
 
     def set_length_unit(self, unit: LengthUnit) -> None:
-        """Ustawia jednostkę długości osi poziomych powierzchni."""
         self._unit = unit
+        # wymusza ustawienie kamery przy następnym polu
         self._geometry = None
 
     def update_field(self, field: np.ndarray, color_range: ColorRange, grid: Grid) -> None:
-        """Rysuje przerzedzone pole jako powierzchnię, a przy nowej geometrii ustawia kamerę na płytkę."""
         stride = max(1, math.ceil(max(field.shape) / SURFACE_MAX_NODES))
         sampled = field[::stride, ::stride]
         x = grid.x_m[::stride] * self._unit.scale
@@ -255,23 +224,19 @@ class SurfacePanel(QWidget):
 
 
 class TimePlotMode(StrEnum):
-    """Tryb wykresu w czasie: temperatura w punktach kontrolnych albo błąd scenariusza akademickiego."""
-
     PROBES = "probes"
     ERROR = "error"
 
 
 class _SeriesBuffer:
-    """Bufor historii wykresu, który rośnie przez podwajanie pojemności zamiast kopiowania listy w każdej klatce."""
+    """Historia wykresu w tablicach, które się podwajają, żeby nie kopiować całości w każdej klatce."""
 
     def __init__(self, series_count: int) -> None:
-        """Tworzy pusty bufor na czas i `series_count` serii wartości."""
         self._times = np.empty(_INITIAL_CAPACITY)
         self._values = np.empty((_INITIAL_CAPACITY, series_count))
         self.size = 0
 
     def append(self, time: float, values: tuple[float, ...]) -> None:
-        """Dopisuje punkt, powiększając bufor dwukrotnie, gdy brakuje miejsca."""
         if self.size == self._times.size:
             self._times = np.concatenate([self._times, np.empty(self._times.size)])
             self._values = np.concatenate([self._values, np.empty(self._values.shape)])
@@ -280,22 +245,16 @@ class _SeriesBuffer:
         self.size += 1
 
     def times(self) -> np.ndarray:
-        """Czasy zapisanych punktów."""
         return self._times[: self.size]
 
     def series(self, index: int) -> np.ndarray:
-        """Wartości jednej serii w zapisanych punktach."""
         return self._values[: self.size, index]
 
 
 class TimePlotPanel(QWidget):
-    """Wykres w czasie od ostatniego restartu: punkty kontrolne w scenariuszach SI albo błąd w akademickim.
-
-    W trybie błędu oś Y jest logarytmiczna, a nad wykresem stoi bieżący błąd maksymalny i średniokwadratowy jako liczby.
-    """
+    """Temperatury w punktach kontrolnych albo błąd w scenariuszu akademickim."""
 
     def __init__(self) -> None:
-        """Buduje wykres z legendą i etykietą bieżących wartości."""
         super().__init__()
         self._plot = pg.PlotWidget()
         self._plot_item = self._plot.getPlotItem()
@@ -315,15 +274,11 @@ class TimePlotPanel(QWidget):
         layout.addWidget(self._plot)
 
     def reset(self, mode: TimePlotMode, labels: tuple[str, ...], time_unit: str) -> None:
-        """Czyści historię i zakłada po jednej krzywej na każdą etykietę.
-
-        Widok wraca do zakresu [0, 1] z włączonym autoskalowaniem. Automatyczne przerzedzanie liczy współczynnik
-        z bieżącego zakresu widoku, więc stary zakres (np. setki sekund przed przejściem do scenariusza akademickiego
-        z krokiem 1e-4) zostawiałby pustą krzywą, a pusta krzywa nie daje autoskalowaniu żadnych granic danych.
-        """
         self._mode = mode
         self._plot_item.clear()
         self._plot_item.setLogMode(x=False, y=mode == TimePlotMode.ERROR)
+        # Przerzedzanie punktów zależy od zakresu widoku. Po przejściu z setek sekund na krok 1e-4 stary zakres
+        # zostawiłby pustą krzywą, a z pustej krzywej autoskalowanie nie odczyta nowego zakresu.
         self._plot_item.setRange(xRange=(0.0, 1.0), yRange=(0.0, 1.0), padding=0.0, disableAutoRange=False)
         self._plot_item.setLabel("bottom", f"t [{time_unit}]")
         self._plot_item.setLabel("left", "błąd [-]" if mode == TimePlotMode.ERROR else "T [C]")
@@ -336,12 +291,9 @@ class TimePlotPanel(QWidget):
         self._readout.setText("")
 
     def append(self, frame: FrameResult) -> None:
-        """Dopisuje klatkę do historii, gdy czas się przesunął, i odświeża krzywe oraz etykietę wartości.
-
-        W trybie błędu punkty z zerowym błędem są pomijane, bo nie da się ich narysować na osi logarytmicznej.
-        """
         values = self._plotted_values(frame)
         self._readout.setText(self._format_readout(values))
+        # zerowego błędu nie da się narysować na osi logarytmicznej
         if frame.time == self._last_time or (self._mode == TimePlotMode.ERROR and min(values) <= 0.0):
             return
         self._last_time = frame.time
@@ -351,14 +303,9 @@ class TimePlotPanel(QWidget):
             curve.setData(times, self._buffer.series(index))
 
     def apply_scene_changes(self) -> None:
-        """Przelicza zmiany sceny wykresu od razu, żeby wykres malował się w tej samej rundzie co reszta okna."""
         _apply_scene_changes(self._plot)
 
     def _plotted_values(self, frame: FrameResult) -> tuple[float, ...]:
-        """Wartości klatki dla bieżącego trybu: błąd max i RMS albo temperatury w punktach kontrolnych.
-
-        Klatka bez błędu w trybie błędu oznacza złamany kontrakt (wykres nie został przestawiony po zmianie scenariusza).
-        """
         if self._mode == TimePlotMode.PROBES:
             return frame.probe_values
         if frame.error is None:
@@ -366,7 +313,6 @@ class TimePlotPanel(QWidget):
         return (frame.error.max_abs, frame.error.rms)
 
     def _format_readout(self, values: tuple[float, ...]) -> str:
-        """Tekst nad wykresem z bieżącymi wartościami krzywych."""
         if self._mode == TimePlotMode.ERROR:
             return _join_readout((f"błąd max = {values[0]:.3e}", f"błąd RMS = {values[1]:.3e}"))
         return _join_readout(
@@ -375,24 +321,17 @@ class TimePlotPanel(QWidget):
 
 
 class _StaticLegendSample(pg.ItemSample):
-    """Próbka legendy, której kliknięcie nic nie przełącza, bo widoczność krzywych bilansu należy do checkboxów."""
+    """Kliknięcie w legendę nic nie robi, bo widocznością krzywych rządzą checkboxy."""
 
     @override
     def mouseClickEvent(self, event: MouseClickEvent) -> None:
-        """Przyjmuje kliknięcie bez zmiany widoczności krzywej."""
         event.accept()
 
 
 class PowerBalancePanel(QWidget):
-    """Wykres bilansu mocy płytki w czasie od ostatniego restartu, z bieżącymi mocami widocznych krzywych nad wykresem.
-
-    Każda klatka z krokami dopisuje do historii moce wszystkich siedmiu krzywych, także ukrytych, ale dane wykresu
-    dostają tylko krzywe widoczne. Pokazana krzywa dostaje od razu całą historię. Legenda zawiera tylko widoczne krzywe,
-    a jej kliknięcie nic nie robi. W scenariuszu akademickim zamiast wykresu stoi napis o scenariuszach SI.
-    """
+    """Historia zbiera wszystkie krzywe, także ukryte, więc pokazana krzywa ma od razu cały przebieg."""
 
     def __init__(self) -> None:
-        """Buduje etykietę wartości, wykres z siatką i legendą oraz napis dla scenariusza akademickiego."""
         super().__init__()
         self._plot = pg.PlotWidget()
         self._plot_item = self._plot.getPlotItem()
@@ -420,15 +359,11 @@ class PowerBalancePanel(QWidget):
         self.reset(True)
 
     def reset(self, si_scenario: bool) -> None:
-        """Czyści historię i zakłada od nowa siedem krzywych, linię 0 W i kreski w etykiecie wartości.
-
-        Widok wraca do zakresu [0, 1] z autoskalowaniem, z tego samego powodu co w `TimePlotPanel.reset`.
-        Poza scenariuszem SI panel pokazuje napis o scenariuszach SI i pustą etykietę.
-        """
         self._si_scenario = si_scenario
         self._buffer = _SeriesBuffer(len(BalanceCurve))
         self._last = None
         self._plot_item.clear()
+        # z tego samego powodu co w TimePlotPanel.reset
         self._plot_item.setRange(xRange=(0.0, 1.0), yRange=(0.0, 1.0), padding=0.0, disableAutoRange=False)
         self._plot_item.setLabel("bottom", "t [s]")
         self._plot_item.setLabel("left", "P [W]")
@@ -444,13 +379,10 @@ class PowerBalancePanel(QWidget):
         self._refresh_readout()
 
     def append(self, frame: FrameResult) -> None:
-        """Dopisuje moce klatki z krokami do historii i odświeża widoczne krzywe oraz etykietę wartości.
-
-        Klatka bez kroków i klatka scenariusza akademickiego nic nie zmieniają, więc w pauzie zostają liczby ostatniej klatki z krokami.
-        """
         if not self._si_scenario:
             return
         balance = power_balance(frame)
+        # w pauzie zostają liczby z ostatniej klatki z krokami
         if balance is None:
             return
         self._buffer.append(balance.time, balance.values())
@@ -461,7 +393,6 @@ class PowerBalancePanel(QWidget):
         self._refresh_readout()
 
     def set_curve_visible(self, curve: BalanceCurve, visible: bool) -> None:
-        """Pokazuje albo chowa krzywą, pokazanej wgrywa całą historię od ostatniego restartu."""
         plot_curve = self._curves[curve]
         if visible:
             self._visible.add(curve)
@@ -473,18 +404,15 @@ class PowerBalancePanel(QWidget):
         self._refresh_readout()
 
     def apply_scene_changes(self) -> None:
-        """Przelicza zmiany sceny wykresu od razu, żeby wykres malował się w tej samej rundzie co reszta okna."""
         _apply_scene_changes(self._plot)
 
     def _refresh_legend(self) -> None:
-        """Składa legendę z widocznych krzywych w kolejności `BalanceCurve`."""
         self._legend.clear()
         for curve in BalanceCurve:
             if curve in self._visible:
                 self._legend.addItem(self._curves[curve], BALANCE_CURVE_LABELS[curve])
 
     def _refresh_readout(self) -> None:
-        """Pisze nad wykresem moc każdej widocznej krzywej z ostatniej klatki z krokami, przed pierwszą klatką kreskę."""
         if not self._si_scenario:
             self._readout.setText("")
             return

@@ -1,5 +1,3 @@
-"""Okno główne aplikacji i publiczny entrypoint `run_app`."""
-
 import sys
 import time
 from collections import deque
@@ -37,11 +35,6 @@ _SPLIT_PLOT_BALANCE = (585, 585)
 
 
 def run_app(config_path: Path = DEFAULT_CONFIG_PATH) -> int:
-    """Uruchamia aplikację i zwraca kod wyjścia.
-
-    Przy błędnym albo brakującym pliku konfiguracyjnym pokazuje komunikat z polem i wartością, pisze go na stderr
-    i zwraca 1, nie otwierając okna symulacji.
-    """
     app = QApplication(sys.argv)
     try:
         config = load_config(config_path)
@@ -55,18 +48,11 @@ def run_app(config_path: Path = DEFAULT_CONFIG_PATH) -> int:
 
 
 class MainWindow(QMainWindow):
-    """Okno symulacji: panel sterowania, cztery panele wizualizacji i pasek stanu.
-
-    Timer woła klatkę najczęściej co `FRAME_INTERVAL_MS`: najpierw stosuje zmiany zebrane od poprzedniej klatki, potem
-    liczy klatkę (albo tylko odświeża stan w pauzie) i rysuje widoczne panele, wszystkie w jednej rundzie malowania.
-    Obliczenia idą w wątku GUI, więc następna klatka jest umawiana dopiero na końcu poprzedniej.
-    Stan odtwarzania należy do okna i nie zmienia się przy restarcie symulacji.
-    """
+    """Obliczenia idą w wątku okna, więc następna klatka jest umawiana dopiero po skończeniu poprzedniej."""
 
     frame_rendered = Signal(float)
 
     def __init__(self, config: SimulationConfig) -> None:
-        """Tworzy sesję, panele i timer klatek. Animacja startuje w pauzie."""
         super().__init__()
         self.setWindowTitle("Równanie ciepła 2D - Crank-Nicolson")
         self.resize(*_WINDOW_SIZE)
@@ -102,23 +88,18 @@ class MainWindow(QMainWindow):
 
     @property
     def session(self) -> SimulationSession:
-        """Sesja symulacji okna."""
         return self._session
 
     @property
     def controls(self) -> ControlPanel:
-        """Panel sterowania okna."""
         return self._controls
 
     def queue_changes(self, changes: dict[SettingKey, float | str]) -> None:
-        """Dopisuje zmiany ustawień do zastosowania na początku następnej klatki, późniejsza wartość wygrywa."""
+        """Zmiany czekają na początek następnej klatki, późniejsza wartość wygrywa."""
         self._pending.update(changes)
 
     def _build_layout(self) -> None:
-        """Układa panel sterowania z przewijaniem po lewej, mapę i 3D u góry po prawej, wykres w czasie i bilans mocy pod nimi.
-
-        Każda para paneli stoi w swoim splitterze, więc ukryty panel oddaje miejsce sąsiadowi bez dodatkowego kodu.
-        """
+        """Każda para paneli ma swój splitter, więc ukryty panel oddaje miejsce sąsiadowi."""
         scroll = QScrollArea()
         scroll.setWidget(self._controls)
         scroll.setWidgetResizable(True)
@@ -143,7 +124,6 @@ class MainWindow(QMainWindow):
         self.setCentralWidget(main)
 
     def _build_status_bar(self) -> None:
-        """Zakłada etykiety paska stanu: ostrzeżenie, czas, kroki na klatkę, FPS i najwyższą temperaturę."""
         self._warning_label = QLabel()
         self._warning_label.setStyleSheet("color: #ff5050; font-weight: bold;")
         self._time_label = QLabel()
@@ -154,7 +134,6 @@ class MainWindow(QMainWindow):
             self.statusBar().addPermanentWidget(label)
 
     def _connect_controls(self) -> None:
-        """Podłącza sygnały panelu sterowania do okna."""
         self._controls.setting_changed.connect(lambda key, value: self.queue_changes({key: value}))
         self._controls.play_toggled.connect(self._on_play_toggled)
         self._controls.reset_requested.connect(self._on_reset_requested)
@@ -166,34 +145,27 @@ class MainWindow(QMainWindow):
         self._controls.balance_curve_toggled.connect(self._balance.set_curve_visible)
 
     def _sync_controls(self) -> None:
-        """Pokazuje stan sesji w panelu sterowania i ustawia nagrzewnicę na mapie."""
         self._controls.sync_to_session(self._session, self._grid_limit_full)
         self._heat_map.set_heater_mode(self._session.heater_mode, self._session.heater_settings.radius_m)
 
     def _on_play_toggled(self, playing: bool) -> None:
-        """Zapamiętuje stan odtwarzania."""
         self._playing = playing
 
     def _on_reset_requested(self) -> None:
-        """Zleca restart symulacji na początku następnej klatki, stan odtwarzania zostaje bez zmian."""
         self._restart_requested = True
 
     def _on_color_mode_changed(self, mode: ColorScaleMode) -> None:
-        """Zapamiętuje tryb skali kolorów."""
         self._color_mode = mode
 
     def _on_grid_limit_changed(self, full: bool) -> None:
-        """Zapamiętuje limit siatki i przestawia zakres suwaka siatki."""
         self._grid_limit_full = full
         self._sync_controls()
 
     def _on_heater_mode_changed(self, enabled: bool) -> None:
-        """Ręcznie przełącza tryb nagrzewnicy."""
         self._session.set_heater_mode(enabled)
         self._sync_controls()
 
     def _on_export(self) -> None:
-        """Zapisuje zrzut całego okna do `output/`, wynik albo błąd pokazuje w pasku stanu. Symulacja się nie zatrzymuje."""
         try:
             path = save_png(self, self._session.scenario, OUTPUT_DIR, datetime.now())
         except ExportError as error:
@@ -202,13 +174,8 @@ class MainWindow(QMainWindow):
         self.statusBar().showMessage(f"Zapisano {path}", _EXPORT_MESSAGE_MS)
 
     def _on_frame(self) -> None:
-        """Jedna klatka: zmiany, krok symulacji albo odświeżenie stanu, rysowanie i pasek stanu w jednej rundzie malowania.
-
-        Na czas klatki obszar wizualizacji i pasek stanu nie odświeżają się, a wykresy przeliczają swoje sceny od razu.
-        Włączenie odświeżania na końcu maluje wszystko razem. Bez tego na Waylandzie okno malowało się i składało
-        osobno po każdym wykresie, kilka razy na klatkę.
-        Następna klatka jest umawiana także po wyjątku, więc jedna zepsuta klatka nie zatrzymuje animacji.
-        """
+        """Na czas klatki panele nie odświeżają się, więc na końcu wszystko maluje się raz. Bez tego na Waylandzie
+        okno malowało się osobno po każdym wykresie."""
         started = time.perf_counter()
         frozen = (self._view_area, self.statusBar())
         for widget in frozen:
@@ -218,6 +185,7 @@ class MainWindow(QMainWindow):
         finally:
             for widget in frozen:
                 widget.setUpdatesEnabled(True)
+            # także po wyjątku, żeby jedna zepsuta klatka nie zatrzymała animacji
             self._schedule_next_frame(started)
         now = time.perf_counter()
         interval = now - self._last_frame_time
@@ -225,16 +193,12 @@ class MainWindow(QMainWindow):
         self.frame_rendered.emit(interval)
 
     def _schedule_next_frame(self, started: float) -> None:
-        """Umawia następną klatkę `FRAME_INTERVAL_MS` po początku bieżącej, a po dłuższej klatce zaraz po niej.
-
-        Timer jest jednorazowy, bo cykliczny wołał o nową klatkę, zanim poprzednia się skończyła. Na Windowsie takie
-        zaległe klatki mają pierwszeństwo przed myszą, klawiaturą i zwykłymi timerami, więc okno przestawało odpowiadać.
-        """
+        """Timer jest jednorazowy. Cykliczny zgłaszał nową klatkę, zanim skończyła się poprzednia, a na Windowsie
+        zaległe klatki mają pierwszeństwo przed myszą i klawiaturą, więc okno przestawało odpowiadać."""
         elapsed_ms = (time.perf_counter() - started) * 1000
         self._timer.start(max(_MIN_FRAME_GAP_MS, round(FRAME_INTERVAL_MS - elapsed_ms)))
 
     def _render_frame(self) -> None:
-        """Stosuje zmiany, liczy klatkę albo odświeża stan w pauzie, rysuje widoczne panele i pasek stanu."""
         self._apply_pending()
         frame = (
             self._session.advance_frame(self._heat_map.heater_input())
@@ -258,7 +222,6 @@ class MainWindow(QMainWindow):
             panel.apply_scene_changes()
 
     def _apply_pending(self) -> None:
-        """Stosuje zmiany zebrane od poprzedniej klatki i zlecony restart, a potem synchronizuje panel sterowania."""
         if not self._pending and not self._restart_requested:
             return
         changes, self._pending = self._pending, {}
@@ -269,7 +232,6 @@ class MainWindow(QMainWindow):
         self._sync_controls()
 
     def _reset_panels(self, frame: FrameResult) -> None:
-        """Po restarcie ustawia jednostki osi i zaczyna wykres w czasie i bilans mocy od nowa w trybie bieżącego scenariusza."""
         self._generation = frame.generation
         academic = self._session.settings.plate is None
         unit = DIMENSIONLESS if academic else CENTIMETERS
@@ -282,7 +244,6 @@ class MainWindow(QMainWindow):
             self._time_plot.reset(TimePlotMode.PROBES, tuple(probe.label for probe in self._session.probe_points), "s")
 
     def _update_status(self, frame: FrameResult) -> None:
-        """Odświeża pasek stanu: czas z jednostką, kroki na klatkę, FPS z ostatniej sekundy, maksimum i ostrzeżenie."""
         now = time.perf_counter()
         self._frame_times.append(now)
         while self._frame_times[0] < now - _FPS_WINDOW_S:
