@@ -1,16 +1,14 @@
 # Jak działa symulacja
 
-Stan dokumentu: 2026-12-15
-
-Ten dokument tłumaczy po ludzku, co dzieje się w aplikacji: skąd się bierze fizyka, co robi każdy suwak, jak czytać wykresy i jak komputer to wszystko liczy. Wzory są tu po to, żeby je zrozumieć, a nie wyprowadzać. Pełne wyprowadzenia, dyskretyzacja i warunki stabilności są w [heat2d/MODULE_ALGORITHM.md](heat2d/MODULE_ALGORITHM.md), a instalacja i uruchomienie w [README.md](README.md).
+Ten dokument tłumaczy, co dzieje się w aplikacji: skąd się bierze fizyka, co robi każdy suwak, jak czytać wykresy i jak komputer to wszystko liczy. Każdy wzór jest objaśniony, ale bez wyprowadzenia. Wyprowadzenia, dyskretyzacja i warunki stabilności są w [heat2d/MODULE_ALGORITHM.md](heat2d/MODULE_ALGORITHM.md), a instalacja i uruchomienie w [README.md](README.md).
 
 Wszystkie zrzuty pochodzą z aplikacji (przycisk "Zapisz widok do PNG") i leżą w katalogu `img/`.
 
-## 1. Fizyka po ludzku
+## 1. Fizyka
 
 ### Przewodzenie: ciepło płynie od gorącego do zimnego
 
-Wsadź metalową łyżeczkę do gorącej herbaty i po chwili rączka parzy. Drewniana łyżka w tej samej herbacie zostaje chłodna. To przewodzenie: ciepło samo płynie z miejsc gorących do zimnych, a niektóre materiały przewodzą je dużo lepiej niż inne. Opisuje to prawo Fouriera:
+Wsadź metalową łyżeczkę do gorącej herbaty i po chwili rączka parzy. Drewniana łyżka w tej samej herbacie zostaje chłodna. Tak działa przewodzenie: ciepło płynie z miejsc gorących do zimnych, a niektóre materiały przewodzą je dużo lepiej niż inne. Opisuje to prawo Fouriera:
 
 $$
 q = -k \, \frac{\partial u}{\partial x}
@@ -38,7 +36,7 @@ $$
 - $\partial u / \partial t$ to szybkość zmiany temperatury w czasie,
 - $\partial^2 u / \partial x^2$ to druga pochodna temperatury po położeniu, czyli jej krzywizna.
 
-Krzywizna ma bardzo prostą intuicję: jeśli punkt jest chłodniejszy od średniej swoich sąsiadów, to się ogrzewa, a jeśli cieplejszy, to stygnie. Gorący pik się rozpływa, zimny dołek się zapełnia, a prosty liniowy spadek temperatury się nie zmienia. W płytce to samo dzieje się jednocześnie w kierunkach $x$ i $y$.
+Krzywizna mówi, czy punkt jest chłodniejszy, czy cieplejszy od średniej swoich sąsiadów. Chłodniejszy się ogrzewa, a cieplejszy stygnie. Dlatego gorące miejsce się rozpływa, zimne się dogrzewa, a równomierny spadek temperatury się nie zmienia. W płytce to samo dzieje się jednocześnie w kierunkach $x$ i $y$.
 
 ### Dyfuzyjność: jak szybko wyrównuje się temperatura
 
@@ -68,7 +66,7 @@ czyli kwadrat odległości $L$ w metrach podzielony przez dyfuzyjność $\alpha$
 | Stal nierdzewna AISI 304 | 4.0e-6           | około 42 minut           |
 | Laminat FR4              | 4.4e-7           | około 6 godzin           |
 
-Dlatego patelnia z aluminium grzeje się równo, a nierdzewna ma gorące plamy nad palnikiem, a płytka drukowana z FR4 potrafi mieć gorący element tuż obok zimnego miejsca.
+Dlatego patelnia z aluminium grzeje się równo, a nierdzewna ma gorące plamy nad palnikiem. Płytka drukowana z FR4 może mieć gorący element tuż obok zimnego miejsca.
 
 ### Konwekcja: płytka oddaje ciepło powietrzu
 
@@ -115,9 +113,9 @@ Przy grubości 2 mm i $h = 10$ wychodzi około 340 s dla stali i dla miedzi, 244
 
 ![Stygnięcie miedzianej płytki po 124 s, skala automatyczna](img/stygniecie_miedz.png)
 
-Oba zrzuty to scenariusz "Stygnięcie płytki" po 124 s, ze skalą automatyczną, żeby było widać różnice. Mapy wyglądają podobnie, ale spójrz na liczby na pasku kolorów: w stali środek jest o około 1.4 K cieplejszy od rogów, a w miedzi tylko o 0.23 K. Miedź przewodzi ponad 6 razy lepiej, więc krawędzie, które stygną szybciej, są na bieżąco dogrzewane ze środka.
+Oba zrzuty to scenariusz "Stygnięcie płytki" po 124 s, ze skalą automatyczną, żeby było widać różnice. Mapy wyglądają podobnie, ale liczby na pasku kolorów są różne: w stali środek jest o około 1.4 K cieplejszy od rogów, a w miedzi tylko o 0.23 K. Miedź przewodzi ponad 6 razy lepiej, więc krawędzie, które stygną szybciej, są na bieżąco dogrzewane ze środka.
 
-Model cienkiej płytki ma swoje granice. Jeśli materiał słabo przewodzi w poprzek, płytka jest gruba albo $h$ jest duże, to powierzchnia stygnie szybciej niż środek grubości i założenie przestaje działać. Mierzy to liczba Biota:
+Model cienkiej płytki nie zawsze jest dobry. Jeśli materiał słabo przewodzi w poprzek, płytka jest gruba albo $h$ jest duże, to powierzchnia stygnie szybciej niż środek grubości i założenie przestaje działać. Mierzy to liczba Biota:
 
 $$
 \mathrm{Bi} = \frac{h \, d}{k_\perp}
@@ -187,7 +185,7 @@ Aktywne tylko w scenariuszu "Element z grzaniem".
 - **Moc nagrzewnicy** - całkowita moc w kole.
 - **Promień** - promień koła. Moc rozkłada się w nim jak dzwon Gaussa: najwięcej w środku, mniej przy brzegu, zero poza kołem. Gdy koło wystaje poza płytkę, część mocy ucieka obok, jak przy palniku trzymanym przy krawędzi.
 
-Ile czasu fizycznego grzeje sekunda trzymania przycisku? W każdej klatce czas symulacji przesuwa się o tempo, więc
+Czas fizyczny grzania zależy od FPS i od tempa. W każdej klatce czas symulacji przesuwa się o tempo, więc
 
 $$
 t_{fiz} \approx \text{FPS} \cdot \text{tempo} \cdot t_{trzymania}
@@ -213,7 +211,7 @@ Na zrzucie nagrzewnica o mocy 50 W była prowadzona po łuku od lewego dolnego r
 
 ### Ostrzeżenie o temperaturze granicznej
 
-Gdy najgorętszy punkt płytki przekroczy temperaturę graniczną materiału, na pasku stanu pojawia się czerwone ostrzeżenie. Dla metali to temperatura topnienia, a dla FR4 temperatura zeszklenia, 130 C, po której laminat mięknie i traci sztywność. Model jest liniowy i nie wie nic o topnieniu, więc symulacja liczy dalej, a ostrzeżenie mówi tylko, że prawdziwy materiał by tego nie przeżył. Ostrzeżenie znika, gdy najwyższa temperatura spadnie poniżej granicy.
+Gdy najgorętszy punkt płytki przekroczy temperaturę graniczną materiału, na pasku stanu pojawia się czerwone ostrzeżenie. Dla metali to temperatura topnienia, a dla FR4 temperatura zeszklenia, 130 C, po której laminat mięknie i traci sztywność. Model jest liniowy i nie uwzględnia topnienia, więc symulacja liczy dalej, a ostrzeżenie mówi tylko, że prawdziwy materiał by się stopił albo zmiękł. Ostrzeżenie znika, gdy najwyższa temperatura spadnie poniżej granicy.
 
 ![Stygnięcie płytki z FR4 od 200 C, z ostrzeżeniem](img/stygniecie_fr4_ostrzezenie.png)
 
@@ -254,7 +252,7 @@ Tu widać cykl źródła: przez 60 s źródło grzeje i środek źródła (fiole
 
 ### Wykres bilansu mocy
 
-Wykres obok wykresu w czasie to rachunek mocy płytki: ile watów do niej wchodzi, ile oddaje powietrzu i ile z tej różnicy zostaje w niej jako ciepło. Oś pozioma to czas od ostatniego restartu w sekundach, a oś pionowa moc w watach, wspólna dla wszystkich krzywych. Szara przerywana linia to 0 W. Nad wykresem stoją bieżące moce zaznaczonych krzywych z dwoma miejscami po przecinku. Po restarcie, dopóki nie policzy się pierwszy krok, w miejscu liczb stoją kreski, a w pauzie liczby zostają z ostatniej policzonej klatki. W scenariuszu akademickim zamiast wykresu stoi napis, bo w postaci bezwymiarowej energii się nie liczy.
+Ten wykres jest obok wykresu w czasie i pokazuje, ile watów wchodzi do płytki, ile płytka oddaje powietrzu i ile zostaje w niej jako ciepło. Oś pozioma to czas od ostatniego restartu w sekundach, a oś pionowa moc w watach, wspólna dla wszystkich krzywych. Szara przerywana linia to 0 W. Nad wykresem stoją bieżące moce zaznaczonych krzywych z dwoma miejscami po przecinku. Po restarcie, dopóki nie policzy się pierwszy krok, w miejscu liczb stoją kreski, a w pauzie liczby zostają z ostatniej policzonej klatki. W scenariuszu akademickim zamiast wykresu stoi napis, bo w postaci bezwymiarowej energii się nie liczy.
 
 ![Element z grzaniem przy stałej mocy po 900 s, wszystkie krzywe bilansu](img/element_bilans_rownowaga.png)
 
@@ -291,7 +289,7 @@ $$
 - $\oint \dots \, \mathrm{d}l$ to suma wzdłuż obwodu płytki: każdy odcinek krawędzi o długości $\mathrm{d}l$ dokłada swoją moc,
 - $d$ to grubość płytki, bo krawędź jest paskiem o wysokości $d$, więc odcinek $\mathrm{d}l$ ma pole $d \, \mathrm{d}l$.
 
-Wszystko spina bilans: co wchodzi, minus co wychodzi, zostaje w płytce.
+Te moce łączy bilans: to, co wchodzi, minus to, co wychodzi, zostaje w płytce.
 
 $$
 \frac{\mathrm{d}E}{\mathrm{d}t} = P_{zr} + P_n - P_{pow} - P_{kr}
@@ -339,11 +337,11 @@ $$
 - $2 A$ to pole obu powierzchni,
 - mianownik to całe pole, przez które płytka oddaje ciepło.
 
-$h$ i nadwyżka temperatury stoją tak samo w mocy przez powierzchnie i przez krawędzie, więc się skracają: udział krawędzi zależy tylko od kształtu płytki, a nie od $h$, materiału ani temperatury. W elemencie to 3.1%, w stygnięciu 2.9%, a w płytce do grzania 2.0%. Na zrzucie krawędzie oddają 0.15 W z 4.96 W. W stygnięciu na starcie oddana to około 74 W, z czego około 72 W przez powierzchnie i 2.2 W przez krawędzie. Dlatego niebieska kropkowana krzywa leży prawie płasko przy zerze, a jej dokładną wartość widać w liczbach nad wykresem. To lekcja o cienkiej płytce: ciepło ucieka prawie wyłącznie przez powierzchnie.
+$h$ i nadwyżka temperatury stoją tak samo w mocy przez powierzchnie i przez krawędzie, więc się skracają: udział krawędzi zależy tylko od kształtu płytki, a nie od $h$, materiału ani temperatury. W elemencie to 3.1%, w stygnięciu 2.9%, a w płytce do grzania 2.0%. Na zrzucie krawędzie oddają 0.15 W z 4.96 W. W stygnięciu na starcie oddana to około 74 W, z czego około 72 W przez powierzchnie i 2.2 W przez krawędzie. Dlatego niebieska kropkowana krzywa leży prawie płasko przy zerze, a jej dokładną wartość widać w liczbach nad wykresem. Cienka płytka oddaje więc ciepło prawie wyłącznie przez powierzchnie.
 
 **Kiedy oddana jest ujemna.** Gdy powietrze jest cieplejsze od płytki, $u - T_{ot}$ jest ujemne, więc płytka nie oddaje ciepła, tylko je pobiera. Niebieska krzywa schodzi wtedy pod szarą linię 0 W, a oś pionowa sama rozszerza się w dół. Przykład: w płytce do grzania w 20 C podnieś na żywo temperaturę otoczenia do 50 C. Płytka do grzania ma $G = 0.816$ W/K, a powietrze jest o 30 K cieplejsze, więc oddana od razu spada do około $-0.816 \cdot 30 \approx -24$ W, a $\mathrm{d}E/\mathrm{d}t$ jest dodatnie, bo płytka ogrzewa się od powietrza. Tak samo dzieje się, gdy płytka w stygnięciu wystygnie, a temperatura otoczenia pójdzie w górę ponad jej temperaturę.
 
-**Dlaczego nagrzewnica przy krawędzi daje mniej, niż pokazuje suwak.** Nagrzewnica rozkłada moc z suwaka w kole wokół kursora, najwięcej w środku koła. Gdy całe koło leży na płytce, płytka dostaje całą moc: przy 20 W krzywa "Nagrzewnica" pokazuje 20.00 W. Gdy koło wystaje za krawędź, część mocy wypada poza płytkę i nigdzie nie trafia, jak płomień palnika trzymanego przy brzegu blachy. Przy promieniu 10 mm i środku koła 3 mm od lewej krawędzi płytka dostaje około 15 W z 20 W. To nie błąd: suwak ustawia moc samej nagrzewnicy, a wykres pokazuje moc, która naprawdę weszła do płytki.
+**Dlaczego nagrzewnica przy krawędzi daje mniej, niż pokazuje suwak.** Nagrzewnica rozkłada moc z suwaka w kole wokół kursora, najwięcej w środku koła. Gdy całe koło leży na płytce, płytka dostaje całą moc: przy 20 W krzywa "Nagrzewnica" pokazuje 20.00 W. Gdy koło wystaje za krawędź, część mocy wypada poza płytkę i nigdzie nie trafia, jak płomień palnika trzymanego przy brzegu blachy. Przy promieniu 10 mm i środku koła 3 mm od lewej krawędzi płytka dostaje około 15 W z 20 W. Suwak ustawia moc samej nagrzewnicy, a wykres pokazuje moc, która weszła do płytki, więc te liczby mogą się różnić.
 
 ### Wykres błędu (scenariusz akademicki)
 
@@ -352,7 +350,7 @@ $h$ i nadwyżka temperatury stoją tak samo w mocy przez powierzchnie i przez kr
 W scenariuszu akademickim znamy rozwiązanie dokładne $u = e^{-2 \pi^2 t} \sin(\pi x) \sin(\pi y)$, czyli wyjściowa górka $\sin(\pi x) \sin(\pi y)$ z wysokością malejącą wykładniczo w czasie ($e$ to podstawa logarytmu naturalnego, $\pi$ to liczba pi, $x$, $y$ to położenie, $t$ to czas). Wykres pokazuje, jak bardzo wynik symulacji różni się od tego wzoru:
 
 - **błąd max** - największa różnica w którymkolwiek węźle,
-- **błąd RMS** - średnia kwadratowa różnica po wszystkich węzłach, czyli typowy błąd.
+- **błąd RMS** - średnia kwadratowa różnica po węzłach wewnątrz kwadratu, czyli typowy błąd. Brzeg się nie liczy, bo ma zadaną wartość 0.
 
 Oś pionowa jest logarytmiczna, bo błędy są rzędu $10^{-5}$ i mniejsze. Na starcie błąd jest zerowy (warunek początkowy jest dokładny), potem rośnie z każdym krokiem, a gdy górka opada, maleje razem z nią. Na zrzucie po czasie 0.05 przy siatce 100 i kroku 0.0001 błąd max wynosi około $3 \cdot 10^{-5}$ przy wysokości górki 0.37, czyli mniej niż 0.01%.
 
@@ -372,7 +370,7 @@ Czas też jest dzielony na kawałki: kroki o długości $\Delta t$ (suwak "Krok 
 
 ### Metoda Cranka-Nicolsona
 
-Równanie ciepła mówi, jak szybko zmienia się temperatura przy obecnym rozkładzie. Najprostszy pomysł to policzyć tę szybkość na początku kroku i przesunąć temperaturę o szybkość razy $\Delta t$. Działa to tylko przy bardzo małym kroku, a przy większym wynik wybucha. Metoda Cranka-Nicolsona bierze średnią szybkości z początku i z końca kroku:
+Równanie ciepła mówi, jak szybko zmienia się temperatura przy obecnym rozkładzie. Najprostszy pomysł to policzyć tę szybkość na początku kroku i przesunąć temperaturę o szybkość razy $\Delta t$. Działa to tylko przy bardzo małym kroku, a przy większym błąd rośnie bez ograniczeń. Metoda Cranka-Nicolsona bierze średnią szybkości z początku i z końca kroku:
 
 $$
 \frac{u^{n+1} - u^{n}}{\Delta t} = \frac{1}{2} \left( F(u^{n}) + F(u^{n+1}) \right)
@@ -385,7 +383,7 @@ $$
 
 Temperatury z końca kroku są po obu stronach, więc w każdym kroku trzeba rozwiązać duży układ równań (tyle niewiadomych, ile węzłów). W zamian metoda jest stabilna przy każdym kroku czasu i ma drugi rząd dokładności: dwa razy mniejszy krok daje mniej więcej cztery razy mniejszy błąd.
 
-Stabilna nie znaczy jednak, że zawsze ładna. Przy kroku dużym w porównaniu z czasem przepływu ciepła przez jedno oczko siatki, czyli gdy $\alpha \Delta t / \Delta x^2$ jest dużo większe od 1 ($\alpha$ to dyfuzyjność, $\Delta t$ krok czasu, $\Delta x$ rozmiar oczka), najdrobniejsze wzory na siatce zamiast znikać migają z kroku na krok ze zmianą znaku. Przy gwałtownym włączeniu źródła albo nagrzewnicy może to dać niefizyczną szachownicę wokół krawędzi grzanego obszaru. Lekarstwem jest mniejszy krok czasu. Gaussowski kształt nagrzewnicy też pomaga, bo nie ma ostrych krawędzi. Liczby i warunki są w [heat2d/MODULE_ALGORITHM.md](heat2d/MODULE_ALGORITHM.md), sekcja "Dyskretyzacja i stabilność".
+Stabilność nie gwarantuje jednak dobrego obrazu. Przy kroku dużym w porównaniu z czasem przepływu ciepła przez jedno oczko siatki, czyli gdy $\alpha \Delta t / \Delta x^2$ jest dużo większe od 1 ($\alpha$ to dyfuzyjność, $\Delta t$ krok czasu, $\Delta x$ rozmiar oczka), najdrobniejsze wzory na siatce zamiast znikać migają z kroku na krok ze zmianą znaku. Przy gwałtownym włączeniu źródła albo nagrzewnicy może to dać niefizyczną szachownicę wokół krawędzi grzanego obszaru. Wtedy trzeba zmniejszyć krok czasu. Gaussowski kształt nagrzewnicy też pomaga, bo nie ma ostrych krawędzi. Liczby i warunki są w [heat2d/MODULE_ALGORITHM.md](heat2d/MODULE_ALGORITHM.md), sekcja "Dyskretyzacja i stabilność".
 
 Żeby ten układ rozwiązać w czasie jednej klatki, aplikacja korzysta z tego, że płytka jest prostokątem z jednego materiału. Rozkłada temperaturę na "drgania własne" płytki, trochę jak dźwięk na częstotliwości. W tym rozkładzie każde drganie gaśnie niezależnie od innych, więc zamiast ogromnego układu równań wystarczy kilka mnożeń macierzy. Przygotowanie rozkładu trwa dłużej, więc robi się je tylko po zmianie siatki, materiału, $h$, grubości, temperatury otoczenia albo kroku czasu. Moc nagrzewnicy nie wymaga przygotowania od nowa, dlatego palnik może jeździć za myszą bez przycinania animacji.
 
