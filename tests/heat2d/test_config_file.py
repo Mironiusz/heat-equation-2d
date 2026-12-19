@@ -150,7 +150,10 @@ def test_unknown_material_is_reported(tmp_path: Path, config_text: str) -> None:
 
 
 def test_section_that_is_not_a_table_is_reported(tmp_path: Path, config_text: str) -> None:
-    old = 'density_kg_m3 = { value = 2702.0, source = "Incropera, DeWitt, Bergman, Lavine, Fundamentals of Heat and Mass Transfer, tabela A.1, 300 K, wiersz Aluminum, pure" }'
+    old = (
+        'density_kg_m3 = { value = 2702.0, source = "Incropera, DeWitt, Bergman, Lavine, '
+        'Fundamentals of Heat and Mass Transfer, tabela A.1, 300 K, wiersz Aluminum, pure" }'
+    )
     error = _load_error(tmp_path, _replace_once(config_text, old, "density_kg_m3 = 2702.0"))
     assert error.field_path == "materials.aluminum.density_kg_m3"
     assert error.expected == "tabela TOML"

@@ -261,5 +261,6 @@ class MainWindow(QMainWindow):
         if frame.over_limit and material is not None:
             limit = material.temperature_limit_c
             self._warning_label.setText(
-                f"UWAGA: T max powyżej temperatury granicznej ({material.limit_kind.value} {limit:.0f} C, {material.name})"
+                "UWAGA: T max powyżej temperatury granicznej "
+                f"({material.limit_kind.value} {limit:.0f} C, {material.name})"
             )
