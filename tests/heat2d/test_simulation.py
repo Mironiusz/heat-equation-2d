@@ -1,11 +1,11 @@
-"""Testy sesji symulacji: stan startowy, skutki zmian ustawień, nagrzewnica, ograniczenia płytki i składowe bilansu klatki."""
+"""Testy sesji symulacji: skutki zmian ustawień, nagrzewnica, składowe bilansu klatki, liczba kroków i skale kolorów."""
 
 import numpy as np
 import pytest
 
 from heat2d.model import ColorRange, HeaterInput, SimulationConfig
 from heat2d.settings import ScenarioKind, SettingKey, SourceProfile
-from heat2d.simulation import SimulationSession
+from heat2d.simulation import SimulationSession, auto_color_range, fixed_color_range, next_heater_mode, steps_for_frame
 
 _IDLE_HEATER = HeaterInput(False, 0.0, 0.0)
 
@@ -204,3 +204,69 @@ def test_current_frame_has_no_heat_and_starts_at_its_energy(simulation_config: S
     assert (frame.heat_source_j, frame.heat_heater_j, frame.heat_surface_j, frame.heat_edges_j) == (0.0, 0.0, 0.0, 0.0)
     assert frame.energy_j > 0.0
     assert frame.energy_start_j == frame.energy_j
+
+
+def test_steps_for_frame_carry_fraction_of_step() -> None:
+    """Gdy tempo nie jest wielokrotnością kroku, reszta przechodzi na kolejne klatki i suma kroków się zgadza."""
+    debt = 0.0
+    counts = []
+    for _ in range(100):
+        steps, debt = steps_for_frame(debt, 0.05, 0.02)
+        counts.append(steps)
+    assert counts[:4] == [2, 3, 2, 3]
+    assert sum(counts) == round(0.05 * 100 / 0.02)
+    assert abs(debt) < 1e-12
+
+
+def test_steps_for_frame_tolerates_rounding() -> None:
+    """Tempo równe trzem krokom daje trzy kroki mimo błędu zaokrąglenia `0.3 / 0.1`."""
+    steps, debt = steps_for_frame(0.0, 0.3, 0.1)
+    assert steps == 3
+    assert abs(debt) < 1e-12
+
+
+def test_fixed_color_range_starts_between_ambient_and_initial() -> None:
+    """Start obejmuje otoczenie i temperaturę początkową, a przy równych dostaje 10 K w górę."""
+    assert fixed_color_range(None, np.full((3, 3), 200.0), 20.0, 200.0) == ColorRange(20.0, 200.0)
+    assert fixed_color_range(None, np.full((3, 3), 20.0), 20.0, 20.0) == ColorRange(20.0, 30.0)
+
+
+def test_fixed_color_range_only_expands() -> None:
+    """Skala rozszerza się w górę i w dół, także przy chłodniejszym otoczeniu, ale nigdy się nie zawęża."""
+    start = ColorRange(20.0, 30.0)
+    hotter = fixed_color_range(start, np.array([[20.0, 45.0]]), 20.0, 20.0)
+    assert hotter == ColorRange(20.0, 45.0)
+    colder_ambient = fixed_color_range(hotter, np.array([[20.0, 25.0]]), 5.0, 20.0)
+    assert colder_ambient == ColorRange(5.0, 45.0)
+    colder_plate = fixed_color_range(colder_ambient, np.array([[-3.0, 21.0]]), 5.0, 20.0)
+    assert colder_plate == ColorRange(-3.0, 45.0)
+
+
+def test_auto_color_range_follows_frame_and_widens_uniform_field() -> None:
+    """Skala automatyczna to min i max klatki, a pole jednorodne dostaje symetrycznie 0.01."""
+    assert auto_color_range(np.array([[1.0, 4.0]])) == ColorRange(1.0, 4.0)
+    uniform = auto_color_range(np.full((4, 4), 20.0))
+    assert uniform.low == pytest.approx(19.995)
+    assert uniform.high == pytest.approx(20.005)
+
+
+@pytest.mark.parametrize(
+    ("previous", "old_kind", "new_kind", "expected"),
+    [
+        (False, None, ScenarioKind.HEATING_PLATE, True),
+        (False, None, ScenarioKind.COOLING, False),
+        (True, ScenarioKind.HEATING_PLATE, ScenarioKind.COOLING, False),
+        (True, ScenarioKind.HEATING_PLATE, ScenarioKind.HEATED_ELEMENT, False),
+        (True, ScenarioKind.HEATING_PLATE, ScenarioKind.ACADEMIC, False),
+        (False, ScenarioKind.HEATING_PLATE, ScenarioKind.HEATING_PLATE, False),
+        (True, ScenarioKind.COOLING, ScenarioKind.HEATED_ELEMENT, True),
+        (False, ScenarioKind.COOLING, ScenarioKind.HEATED_ELEMENT, False),
+        (True, ScenarioKind.COOLING, ScenarioKind.ACADEMIC, False),
+        (False, ScenarioKind.ACADEMIC, ScenarioKind.COOLING, False),
+        (False, ScenarioKind.ACADEMIC, ScenarioKind.HEATING_PLATE, True),
+        (False, ScenarioKind.COOLING, ScenarioKind.HEATING_PLATE, True),
+    ],
+)
+def test_heater_mode_transitions(previous: bool, old_kind: ScenarioKind | None, new_kind: ScenarioKind, expected: bool) -> None:
+    """Wejście do płytki do grzania włącza nagrzewnicę, wyjście wyłącza, akademicki zawsze wyłącza, reszta zachowuje stan."""
+    assert next_heater_mode(previous, old_kind, new_kind) is expected

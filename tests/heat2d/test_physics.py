@@ -1,4 +1,4 @@
-"""Testy reguł domenowych: granice parametrów, cykl źródła, licznik kroków, błąd, energia, bilans mocy, skale kolorów i nagrzewnica."""
+"""Testy fizyki płytki: współczynniki, granice parametrów, cykl źródła, błąd, energia, straty i bilans mocy."""
 
 import math
 from dataclasses import replace
@@ -9,6 +9,7 @@ import pytest
 from heat2d.grid import build_grid
 from heat2d.model import ColorRange, FrameResult, PlateSettings, SimulationConfig, SourceSettings
 from heat2d.physics import (
+    academic_coefficients,
     error_norms,
     exact_academic_field,
     fit_source_to_plate,
@@ -22,7 +23,6 @@ from heat2d.physics import (
     surface_and_edge_loss_w,
 )
 from heat2d.settings import BalanceCurve, ScenarioKind, SourceProfile
-from heat2d.simulation import auto_color_range, fixed_color_range, next_heater_mode, steps_for_frame
 
 _CYCLE_SOURCE = SourceSettings(power_w=5.0, profile=SourceProfile.CYCLE, size_m=0.02, center_x_m=0.05, center_y_m=0.05, cycle_on_s=60.0, cycle_off_s=40.0)
 _PLATE = PlateSettings("aluminum", 0.10, 0.08, 0.002, 20.0, 20.0, 10.0)
@@ -44,6 +44,20 @@ _FRAME = FrameResult(
     heat_surface_j=1.2,
     heat_edges_j=0.04,
 )
+
+
+def test_plate_and_academic_coefficients(simulation_config: SimulationConfig) -> None:
+    """Współczynniki płytki to `rho c d`, `k d`, `2 h`, `h d` i temperatura otoczenia, a akademickie (1, 1, 0, 0, 0)."""
+    plate = simulation_config.scenarios[ScenarioKind.COOLING].plate
+    assert plate is not None
+    coefficients = plate_coefficients(simulation_config.materials["carbon_steel"], plate)
+    assert coefficients.heat_capacity == pytest.approx(7854.0 * 434.0 * 0.002)
+    assert coefficients.conductance == pytest.approx(60.5 * 0.002)
+    assert coefficients.surface_loss == pytest.approx(20.0)
+    assert coefficients.edge_loss == pytest.approx(10.0 * 0.002)
+    assert coefficients.ambient_c == 20.0
+    academic = academic_coefficients()
+    assert (academic.heat_capacity, academic.conductance, academic.surface_loss, academic.edge_loss, academic.ambient_c) == (1.0, 1.0, 0.0, 0.0, 0.0)
 
 
 def test_heat_transfer_max_is_fixed_for_metals_and_biot_for_fr4(simulation_config: SimulationConfig) -> None:
@@ -75,25 +89,6 @@ def test_source_power_follows_cycle_boundaries() -> None:
     assert source_power_w(_CYCLE_SOURCE, 100.0) == 5.0
     constant = replace(_CYCLE_SOURCE, profile=SourceProfile.CONSTANT)
     assert source_power_w(constant, 75.0) == 5.0
-
-
-def test_steps_for_frame_carry_fraction_of_step() -> None:
-    """Gdy tempo nie jest wielokrotnością kroku, reszta przechodzi na kolejne klatki i suma kroków się zgadza."""
-    debt = 0.0
-    counts = []
-    for _ in range(100):
-        steps, debt = steps_for_frame(debt, 0.05, 0.02)
-        counts.append(steps)
-    assert counts[:4] == [2, 3, 2, 3]
-    assert sum(counts) == round(0.05 * 100 / 0.02)
-    assert abs(debt) < 1e-12
-
-
-def test_steps_for_frame_tolerates_rounding() -> None:
-    """Tempo równe trzem krokom daje trzy kroki mimo błędu zaokrąglenia `0.3 / 0.1`."""
-    steps, debt = steps_for_frame(0.0, 0.3, 0.1)
-    assert steps == 3
-    assert abs(debt) < 1e-12
 
 
 def test_error_norms_use_interior_nodes_only() -> None:
@@ -160,50 +155,3 @@ def test_over_limit_compares_with_material_limit(simulation_config: SimulationCo
     assert is_over_limit(130.5, fr4)
     assert not is_over_limit(130.0, fr4)
     assert not is_over_limit(200.0, simulation_config.materials["carbon_steel"])
-
-
-def test_fixed_color_range_starts_between_ambient_and_initial() -> None:
-    """Start obejmuje otoczenie i temperaturę początkową, a przy równych dostaje 10 K w górę."""
-    assert fixed_color_range(None, np.full((3, 3), 200.0), 20.0, 200.0) == ColorRange(20.0, 200.0)
-    assert fixed_color_range(None, np.full((3, 3), 20.0), 20.0, 20.0) == ColorRange(20.0, 30.0)
-
-
-def test_fixed_color_range_only_expands() -> None:
-    """Skala rozszerza się w górę i w dół, także przy chłodniejszym otoczeniu, ale nigdy się nie zawęża."""
-    start = ColorRange(20.0, 30.0)
-    hotter = fixed_color_range(start, np.array([[20.0, 45.0]]), 20.0, 20.0)
-    assert hotter == ColorRange(20.0, 45.0)
-    colder_ambient = fixed_color_range(hotter, np.array([[20.0, 25.0]]), 5.0, 20.0)
-    assert colder_ambient == ColorRange(5.0, 45.0)
-    colder_plate = fixed_color_range(colder_ambient, np.array([[-3.0, 21.0]]), 5.0, 20.0)
-    assert colder_plate == ColorRange(-3.0, 45.0)
-
-
-def test_auto_color_range_follows_frame_and_widens_uniform_field() -> None:
-    """Skala automatyczna to min i max klatki, a pole jednorodne dostaje symetrycznie 0.01."""
-    assert auto_color_range(np.array([[1.0, 4.0]])) == ColorRange(1.0, 4.0)
-    uniform = auto_color_range(np.full((4, 4), 20.0))
-    assert uniform.low == pytest.approx(19.995)
-    assert uniform.high == pytest.approx(20.005)
-
-
-@pytest.mark.parametrize(
-    ("previous", "old_kind", "new_kind", "expected"),
-    [
-        (False, None, ScenarioKind.HEATING_PLATE, True),
-        (False, None, ScenarioKind.COOLING, False),
-        (True, ScenarioKind.HEATING_PLATE, ScenarioKind.COOLING, False),
-        (True, ScenarioKind.HEATING_PLATE, ScenarioKind.HEATED_ELEMENT, False),
-        (True, ScenarioKind.HEATING_PLATE, ScenarioKind.ACADEMIC, False),
-        (False, ScenarioKind.HEATING_PLATE, ScenarioKind.HEATING_PLATE, False),
-        (True, ScenarioKind.COOLING, ScenarioKind.HEATED_ELEMENT, True),
-        (False, ScenarioKind.COOLING, ScenarioKind.HEATED_ELEMENT, False),
-        (True, ScenarioKind.COOLING, ScenarioKind.ACADEMIC, False),
-        (False, ScenarioKind.ACADEMIC, ScenarioKind.COOLING, False),
-        (False, ScenarioKind.ACADEMIC, ScenarioKind.HEATING_PLATE, True),
-        (False, ScenarioKind.COOLING, ScenarioKind.HEATING_PLATE, True),
-    ],
-)
-def test_heater_mode_transitions(previous: bool, old_kind: ScenarioKind | None, new_kind: ScenarioKind, expected: bool) -> None:
-    """Wejście do płytki do grzania włącza nagrzewnicę, wyjście wyłącza, akademicki zawsze wyłącza, reszta zachowuje stan."""
-    assert next_heater_mode(previous, old_kind, new_kind) is expected

@@ -1,4 +1,4 @@
-"""Testy builderów: siatka, operatory 1D, współczynniki, rozkład źródła, nagrzewnica, pole startowe i punkty kontrolne."""
+"""Testy siatki i wielkości na węzłach: rozkład źródła, nagrzewnica, pole startowe i punkty kontrolne."""
 
 import math
 
@@ -7,9 +7,7 @@ import pytest
 
 from heat2d.grid import build_grid, heater_power_w, initial_field, probe_points, source_distribution
 from heat2d.model import HeaterInput, HeaterSettings, SimulationConfig, SourceSettings
-from heat2d.physics import academic_coefficients, plate_coefficients
 from heat2d.settings import ScenarioKind, SourceProfile
-from heat2d.solver import operator_1d
 
 
 def _source(size_m: float, center_x_m: float, center_y_m: float) -> SourceSettings:
@@ -40,42 +38,6 @@ def test_grid_weights_cover_area_and_perimeter() -> None:
     assert grid.edge_lengths.sum() == pytest.approx(0.60)
     assert grid.edge_lengths[0, 0] == pytest.approx((grid.spacing_x + grid.spacing_y) / 2)
     assert grid.edge_lengths[5, 5] == 0.0
-
-
-def test_operator_1d_with_robin_is_symmetric_and_conserves_without_robin() -> None:
-    """Macierz sztywności jest symetryczna, wiersze sumują się do 0, a Robin dokłada `h / k` na końcach."""
-    coordinates = np.linspace(0.0, 0.1, 11)
-    weights, stiffness = operator_1d(coordinates, 0.5, False)
-    assert weights.sum() == pytest.approx(0.1)
-    assert np.allclose(stiffness, stiffness.T)
-    row_sums = stiffness.sum(axis=1)
-    assert row_sums[0] == pytest.approx(0.5)
-    assert row_sums[-1] == pytest.approx(0.5)
-    assert np.allclose(row_sums[1:-1], 0.0)
-    assert stiffness[3, 4] == pytest.approx(-100.0)
-
-
-def test_operator_1d_with_dirichlet_keeps_only_interior_nodes() -> None:
-    """Przy Dirichlecie zostają węzły wewnętrzne z pełnymi wagami oczka."""
-    weights, stiffness = operator_1d(np.linspace(0.0, 1.0, 6), 3.0, True)
-    assert weights.shape == (4,)
-    assert np.allclose(weights, 0.2)
-    assert stiffness.shape == (4, 4)
-    assert stiffness[0, 0] == pytest.approx(10.0)
-
-
-def test_plate_and_academic_coefficients(simulation_config: SimulationConfig) -> None:
-    """Współczynniki płytki to `rho c d`, `k d`, `2 h`, `h d` i temperatura otoczenia, a akademickie (1, 1, 0, 0, 0)."""
-    plate = simulation_config.scenarios[ScenarioKind.COOLING].plate
-    assert plate is not None
-    coefficients = plate_coefficients(simulation_config.materials["carbon_steel"], plate)
-    assert coefficients.heat_capacity == pytest.approx(7854.0 * 434.0 * 0.002)
-    assert coefficients.conductance == pytest.approx(60.5 * 0.002)
-    assert coefficients.surface_loss == pytest.approx(20.0)
-    assert coefficients.edge_loss == pytest.approx(10.0 * 0.002)
-    assert coefficients.ambient_c == 20.0
-    academic = academic_coefficients()
-    assert (academic.heat_capacity, academic.conductance, academic.surface_loss, academic.edge_loss, academic.ambient_c) == (1.0, 1.0, 0.0, 0.0, 0.0)
 
 
 def test_source_distribution_sums_to_one_inside_the_square() -> None:

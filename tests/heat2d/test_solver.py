@@ -1,6 +1,7 @@
-"""Testy solvera: szybka diagonalizacja daje ten sam krok co niezależne splu na macierzy rzadkiej."""
+"""Testy solvera: operatory 1D i zgodność kroku z niezależnym splu na macierzy rzadkiej."""
 
 import numpy as np
+import pytest
 import scipy.sparse
 import scipy.sparse.linalg
 
@@ -77,3 +78,25 @@ def test_advance_does_not_modify_inputs(simulation_config: SimulationConfig) -> 
     solver.advance(field, power, power)
     assert np.all(field == 50.0)
     assert np.all(power == 1.0)
+
+
+def test_operator_1d_with_robin_is_symmetric_and_conserves_without_robin() -> None:
+    """Macierz sztywności jest symetryczna, wiersze sumują się do 0, a Robin dokłada `h / k` na końcach."""
+    coordinates = np.linspace(0.0, 0.1, 11)
+    weights, stiffness = operator_1d(coordinates, 0.5, False)
+    assert weights.sum() == pytest.approx(0.1)
+    assert np.allclose(stiffness, stiffness.T)
+    row_sums = stiffness.sum(axis=1)
+    assert row_sums[0] == pytest.approx(0.5)
+    assert row_sums[-1] == pytest.approx(0.5)
+    assert np.allclose(row_sums[1:-1], 0.0)
+    assert stiffness[3, 4] == pytest.approx(-100.0)
+
+
+def test_operator_1d_with_dirichlet_keeps_only_interior_nodes() -> None:
+    """Przy Dirichlecie zostają węzły wewnętrzne z pełnymi wagami oczka."""
+    weights, stiffness = operator_1d(np.linspace(0.0, 1.0, 6), 3.0, True)
+    assert weights.shape == (4,)
+    assert np.allclose(weights, 0.2)
+    assert stiffness.shape == (4, 4)
+    assert stiffness[0, 0] == pytest.approx(10.0)
