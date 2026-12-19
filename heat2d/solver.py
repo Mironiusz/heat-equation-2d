@@ -13,11 +13,11 @@ import numpy as np
 import scipy.linalg
 import scipy.sparse
 
-from heat2d.grid import Grid, _build_trapezoid_weights
+from heat2d.grid import Grid, trapezoid_weights
 from heat2d.physics import PlateCoefficients
 
 
-def build_operator_1d(coordinates: np.ndarray, robin_ratio: float, dirichlet: bool) -> tuple[np.ndarray, np.ndarray]:
+def operator_1d(coordinates: np.ndarray, robin_ratio: float, dirichlet: bool) -> tuple[np.ndarray, np.ndarray]:
     """Buduje wagi trapezowe i gęstą trójdiagonalną macierz sztywności 1D na węzłach `coordinates`.
 
     Macierz ma `1/dx` na sąsiadach (ze znakiem minus) i sumę tych wartości na przekątnej. Przy warunku Robina
@@ -29,7 +29,7 @@ def build_operator_1d(coordinates: np.ndarray, robin_ratio: float, dirichlet: bo
     main[:-1] += inverse_gaps
     main[1:] += inverse_gaps
     stiffness = np.diag(main) - np.diag(inverse_gaps, 1) - np.diag(inverse_gaps, -1)
-    weights = _build_trapezoid_weights(coordinates)
+    weights = trapezoid_weights(coordinates)
     if dirichlet:
         return weights[1:-1], stiffness[1:-1, 1:-1]
     stiffness[0, 0] += robin_ratio
@@ -119,8 +119,8 @@ def build_crank_nicolson_solver(grid: Grid, coefficients: PlateCoefficients, tim
     Przekątna to `D = (C + dt/2 * 2h) + dt/2 * k d * (lambda_x[i] + lambda_y[j])`.
     """
     robin_ratio = coefficients.edge_loss / coefficients.conductance
-    weights_x, stiffness_x = build_operator_1d(grid.x_m, robin_ratio, grid.dirichlet)
-    weights_y, stiffness_y = build_operator_1d(grid.y_m, robin_ratio, grid.dirichlet)
+    weights_x, stiffness_x = operator_1d(grid.x_m, robin_ratio, grid.dirichlet)
+    weights_y, stiffness_y = operator_1d(grid.y_m, robin_ratio, grid.dirichlet)
     values_x, vectors_x = scipy.linalg.eigh(stiffness_x, np.diag(weights_x))
     values_y, vectors_y = scipy.linalg.eigh(stiffness_y, np.diag(weights_y))
     implicit_mass = coefficients.heat_capacity + time_step / 2 * coefficients.surface_loss

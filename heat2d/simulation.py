@@ -1,4 +1,4 @@
-"""Sesja symulacji: jedyne miejsce stanu, które spina ustawienia, buildery, solver i reguły domenowe w przebieg klatki."""
+"""Sesja symulacji: jedyne miejsce stanu, które spina ustawienia, siatkę, solver i fizykę w przebieg klatki."""
 
 import math
 from collections.abc import Mapping
@@ -7,20 +7,20 @@ from typing import Any
 
 import numpy as np
 
-from heat2d.grid import Grid, ProbePoint, build_grid, build_heater_power, build_initial_field, build_probe_points, build_source_distribution
+from heat2d.grid import Grid, ProbePoint, build_grid, heater_power_w, initial_field, probe_points, source_distribution
 from heat2d.model import ColorRange, FrameResult, HeaterInput, HeaterSettings, Material, PlateSettings, ScenarioSettings, SimulationConfig, SourceSettings
 from heat2d.physics import (
     PlateCoefficients,
-    build_academic_coefficients,
-    build_plate_coefficients,
-    resolve_error_norms,
-    resolve_exact_academic,
-    resolve_heat_loss_split_w,
-    resolve_heat_transfer_max,
-    resolve_over_limit,
-    resolve_plate_energy_j,
-    resolve_source_in_plate,
-    resolve_source_power_w,
+    academic_coefficients,
+    error_norms,
+    exact_academic_field,
+    fit_source_to_plate,
+    is_over_limit,
+    max_heat_transfer,
+    plate_coefficients,
+    plate_energy_j,
+    source_power_w,
+    surface_and_edge_loss_w,
 )
 from heat2d.settings import ACADEMIC_SIDE, AUTO_COLOR_SPAN_MIN, CHANGE_EFFECTS, COLOR_SPAN_MIN_K, HEATER_SCENARIOS, STARTUP_SCENARIO, ChangeEffect, ScenarioKind, SettingKey, SourceProfile
 from heat2d.solver import CrankNicolsonSolver, build_crank_nicolson_solver
@@ -56,7 +56,7 @@ _STEP_ROUNDING_TOLERANCE = 1e-9
 
 @dataclass(frozen=True)
 class _FrameHeat:
-    """Składowe bilansu jednej klatki dla `_build_frame`: czas kroków, energia płytki na początku klatki i ciepła kroków w J."""
+    """Składowe bilansu jednej klatki dla `_frame`: czas kroków, energia płytki na początku klatki i ciepła kroków w J."""
 
     duration_s: float
     energy_start_j: float
@@ -76,7 +76,7 @@ def _replace_field[R](record: R, field_name: str, value: object) -> R:
     return replace(record, **changes)  # type: ignore[type-var]  # R to zawsze rekord dataclass z model.py
 
 
-def resolve_steps_for_frame(time_debt: float, tempo: float, time_step: float) -> tuple[int, float]:
+def steps_for_frame(time_debt: float, tempo: float, time_step: float) -> tuple[int, float]:
     """Liczy, ile kroków czasu wykonać w tej klatce, i nowy dług czasu przenoszony na następną klatkę.
 
     Każda klatka przesuwa czas o `tempo`. Wykonuje się tyle pełnych kroków `time_step`, ile mieści się w długu
@@ -88,7 +88,7 @@ def resolve_steps_for_frame(time_debt: float, tempo: float, time_step: float) ->
     return steps, available - steps * time_step
 
 
-def resolve_fixed_color_range(previous: ColorRange | None, field: np.ndarray, ambient_c: float, initial_c: float) -> ColorRange:
+def fixed_color_range(previous: ColorRange | None, field: np.ndarray, ambient_c: float, initial_c: float) -> ColorRange:
     """Wyznacza stałą skalę kolorów, która nigdy się nie zawęża.
 
     Przy starcie (`previous is None`) zakres obejmuje temperaturę otoczenia, temperaturę początkową i bieżące pole.
@@ -106,7 +106,7 @@ def resolve_fixed_color_range(previous: ColorRange | None, field: np.ndarray, am
     return ColorRange(low, max(high, low + COLOR_SPAN_MIN_K))
 
 
-def resolve_auto_color_range(field: np.ndarray) -> ColorRange:
+def auto_color_range(field: np.ndarray) -> ColorRange:
     """Wyznacza automatyczną skalę kolorów z minimum i maksimum bieżącego pola.
 
     Gdy rozpiętość jest mniejsza od `AUTO_COLOR_SPAN_MIN` (pole prawie jednorodne), zakres jest symetrycznie
@@ -120,7 +120,7 @@ def resolve_auto_color_range(field: np.ndarray) -> ColorRange:
     return ColorRange(middle - AUTO_COLOR_SPAN_MIN / 2, middle + AUTO_COLOR_SPAN_MIN / 2)
 
 
-def resolve_heater_mode(previous_mode: bool, old_kind: ScenarioKind | None, new_kind: ScenarioKind) -> bool:
+def next_heater_mode(previous_mode: bool, old_kind: ScenarioKind | None, new_kind: ScenarioKind) -> bool:
     """Rozstrzyga, czy tryb nagrzewnicy jest włączony po przejściu ze scenariusza `old_kind` do `new_kind`.
 
     Scenariusz bez nagrzewnicy (akademicki) zawsze ją wyłącza. Wejście do płytki do grzania włącza tryb,
@@ -149,7 +149,7 @@ class SimulationSession:
         self._settings: dict[ScenarioKind, ScenarioSettings] = dict(config.scenarios)
         self._heater_settings = config.heater
         self._scenario = STARTUP_SCENARIO
-        self._heater_mode = resolve_heater_mode(False, None, STARTUP_SCENARIO)
+        self._heater_mode = next_heater_mode(False, None, STARTUP_SCENARIO)
         self._generation = 0
         self._time_debt = 0.0
         self._fixed_range: ColorRange | None = None
@@ -237,10 +237,10 @@ class SimulationSession:
         else:
             self._grid = build_grid(plate.width_m, plate.height_m, settings.grid_nodes, False)
         self._rebuild_solver()
-        self._source_distribution = None if settings.source is None else build_source_distribution(self._grid, settings.source)
-        self._probes = build_probe_points(self._grid, settings)
+        self._source_distribution = None if settings.source is None else source_distribution(self._grid, settings.source)
+        self._probes = probe_points(self._grid, settings)
         self._zero_power = np.zeros(self._grid.shape)
-        self._field = build_initial_field(self._grid, settings)
+        self._field = initial_field(self._grid, settings)
         self._time = 0.0
         self._time_debt = 0.0
         self._fixed_range = None
@@ -256,35 +256,35 @@ class SimulationSession:
         zastosowanych przed klatką, tymi samymi co energia na jej końcu.
         """
         settings = self.settings
-        steps, self._time_debt = resolve_steps_for_frame(self._time_debt, settings.tempo, settings.time_step)
-        heater_power = self._build_heater_power(heater)
+        steps, self._time_debt = steps_for_frame(self._time_debt, settings.tempo, settings.time_step)
+        heater_power = self._heater_power(heater)
         heater_total = float(heater_power.sum())
-        energy_start = self._resolve_energy(self._field)
+        energy_start = self._energy(self._field)
         heat_source = heat_heater = heat_surface = heat_edges = 0.0
-        surface_start, edges_start = self._resolve_loss(self._field)
+        surface_start, edges_start = self._heat_loss(self._field)
         for _ in range(steps):
-            source_start, source_end = self._resolve_source_powers(settings.source, settings.time_step)
-            power_start, power_end = self._build_step_powers(heater_power, source_start, source_end)
+            source_start, source_end = self._source_powers(settings.source, settings.time_step)
+            power_start, power_end = self._step_powers(heater_power, source_start, source_end)
             self._field = self._solver.advance(self._field, power_start, power_end)
             self._time += settings.time_step
-            surface_end, edges_end = self._resolve_loss(self._field)
+            surface_end, edges_end = self._heat_loss(self._field)
             heat_source += settings.time_step * (source_start + source_end) / 2
             heat_heater += settings.time_step * heater_total
             heat_surface += settings.time_step * (surface_start + surface_end) / 2
             heat_edges += settings.time_step * (edges_start + edges_end) / 2
             surface_start, edges_start = surface_end, edges_end
-        return self._build_frame(steps, _FrameHeat(steps * settings.time_step, energy_start, heat_source, heat_heater, heat_surface, heat_edges))
+        return self._frame(steps, _FrameHeat(steps * settings.time_step, energy_start, heat_source, heat_heater, heat_surface, heat_edges))
 
     def current_frame(self) -> FrameResult:
         """Zwraca wynik bieżącego stanu bez kroku czasu, do odświeżenia widoku w pauzie i po restarcie."""
-        return self._build_frame(0, _FrameHeat(0.0, self._resolve_energy(self._field), 0.0, 0.0, 0.0, 0.0))
+        return self._frame(0, _FrameHeat(0.0, self._energy(self._field), 0.0, 0.0, 0.0, 0.0))
 
     def _write_setting(self, key: SettingKey, value: float | str) -> None:
         """Wpisuje jedną wartość do ustawień bieżącego scenariusza albo nagrzewnicy i pilnuje ograniczeń płytki."""
         settings = self.settings
         if key == SettingKey.SCENARIO:
             new_kind = ScenarioKind(str(value))
-            self._heater_mode = resolve_heater_mode(self._heater_mode, self._scenario, new_kind)
+            self._heater_mode = next_heater_mode(self._heater_mode, self._scenario, new_kind)
             self._scenario = new_kind
         elif key in _SCENARIO_FIELDS:
             converted = round(float(value)) if key == SettingKey.GRID_NODES else float(value)
@@ -293,11 +293,11 @@ class SimulationSession:
             self._heater_settings = _replace_field(self._heater_settings, _HEATER_FIELDS[key], float(value))
         elif key in _PLATE_FIELDS:
             plate = _replace_field(self._require_plate(key), _PLATE_FIELDS[key], self._convert_plate_value(key, value))
-            self._settings[self._scenario] = self._build_constrained(settings, plate, settings.source)
+            self._settings[self._scenario] = self._fit_to_plate(settings, plate, settings.source)
         else:
             converted_source = SourceProfile(str(value)) if key == SettingKey.SOURCE_PROFILE else float(value)
             source = _replace_field(self._require_source(key), _SOURCE_FIELDS[key], converted_source)
-            self._settings[self._scenario] = self._build_constrained(settings, self._require_plate(key), source)
+            self._settings[self._scenario] = self._fit_to_plate(settings, self._require_plate(key), source)
 
     def _convert_plate_value(self, key: SettingKey, value: float | str) -> float | str:
         """Zamienia wartość ustawienia płytki na typ pola rekordu, a nieznany materiał odrzuca wyjątkiem `ValueError`."""
@@ -321,56 +321,56 @@ class SimulationSession:
             raise ValueError(f"Ustawienie {key.value} nie dotyczy scenariusza {self._scenario.value}")
         return source
 
-    def _build_constrained(self, settings: ScenarioSettings, plate: PlateSettings, source: SourceSettings | None) -> ScenarioSettings:
+    def _fit_to_plate(self, settings: ScenarioSettings, plate: PlateSettings, source: SourceSettings | None) -> ScenarioSettings:
         """Wpisuje płytkę i źródło do ustawień scenariusza, obcinając `h` do granicy Biota i dociągając źródło do płytki."""
-        heat_transfer_max = resolve_heat_transfer_max(self._config.materials[plate.material_key], plate.thickness_m)
+        heat_transfer_max = max_heat_transfer(self._config.materials[plate.material_key], plate.thickness_m)
         plate = replace(plate, heat_transfer_w_m2k=min(plate.heat_transfer_w_m2k, heat_transfer_max))
-        fitted_source = None if source is None else resolve_source_in_plate(source, plate)
+        fitted_source = None if source is None else fit_source_to_plate(source, plate)
         return replace(settings, plate=plate, source=fitted_source)
 
-    def _build_coefficients(self) -> PlateCoefficients:
+    def _current_coefficients(self) -> PlateCoefficients:
         """Składa współczynniki równania dla bieżącego scenariusza."""
         plate = self.settings.plate
         if plate is None:
-            return build_academic_coefficients()
-        return build_plate_coefficients(self._config.materials[plate.material_key], plate)
+            return academic_coefficients()
+        return plate_coefficients(self._config.materials[plate.material_key], plate)
 
     def _rebuild_solver(self) -> None:
         """Przebudowuje współczynniki i solver dla bieżącej siatki, bez ruszania pola i czasu."""
-        self._coefficients = self._build_coefficients()
+        self._coefficients = self._current_coefficients()
         self._solver: CrankNicolsonSolver = build_crank_nicolson_solver(self._grid, self._coefficients, self.settings.time_step)
 
-    def _build_heater_power(self, heater: HeaterInput) -> np.ndarray:
+    def _heater_power(self, heater: HeaterInput) -> np.ndarray:
         """Zwraca moc nagrzewnicy na węzłach w tej klatce, zero poza trybem nagrzewnicy albo bez wciśniętego przycisku."""
         if not (self._heater_mode and heater.active):
             return self._zero_power
-        return build_heater_power(self._grid, heater, self._heater_settings)
+        return heater_power_w(self._grid, heater, self._heater_settings)
 
-    def _resolve_source_powers(self, source: SourceSettings | None, time_step: float) -> tuple[float, float]:
+    def _source_powers(self, source: SourceSettings | None, time_step: float) -> tuple[float, float]:
         """Zwraca moc źródła elementu na początku i na końcu bieżącego kroku, zero w scenariuszach bez źródła."""
         if source is None:
             return 0.0, 0.0
-        return resolve_source_power_w(source, self._time), resolve_source_power_w(source, self._time + time_step)
+        return source_power_w(source, self._time), source_power_w(source, self._time + time_step)
 
-    def _build_step_powers(self, heater_power: np.ndarray, source_start: float, source_end: float) -> tuple[np.ndarray, np.ndarray]:
+    def _step_powers(self, heater_power: np.ndarray, source_start: float, source_end: float) -> tuple[np.ndarray, np.ndarray]:
         """Składa moc na węzłach na początku i na końcu kroku: rozkład źródła razy moc plus nagrzewnica."""
         if self._source_distribution is None:
             return heater_power, heater_power
         return self._source_distribution * source_start + heater_power, self._source_distribution * source_end + heater_power
 
-    def _resolve_loss(self, field: np.ndarray) -> tuple[float, float]:
+    def _heat_loss(self, field: np.ndarray) -> tuple[float, float]:
         """Moc oddawana do otoczenia przez powierzchnie i przez krawędzie płytki, zera w scenariuszu akademickim."""
         if self.settings.plate is None:
             return 0.0, 0.0
-        return resolve_heat_loss_split_w(field, self._grid, self._coefficients)
+        return surface_and_edge_loss_w(field, self._grid, self._coefficients)
 
-    def _resolve_energy(self, field: np.ndarray) -> float:
+    def _energy(self, field: np.ndarray) -> float:
         """Energia cieplna płytki bieżącymi współczynnikami, zero w scenariuszu akademickim."""
         if self.settings.plate is None:
             return 0.0
-        return resolve_plate_energy_j(field, self._grid, self._coefficients)
+        return plate_energy_j(field, self._grid, self._coefficients)
 
-    def _build_frame(self, steps: int, heat: _FrameHeat) -> FrameResult:
+    def _frame(self, steps: int, heat: _FrameHeat) -> FrameResult:
         """Składa wynik klatki: maksimum, punkty kontrolne, błąd albo ostrzeżenie, skalę stałą, energie i ciepła."""
         field = self._field
         max_temperature = float(np.max(field))
@@ -378,9 +378,9 @@ class SimulationSession:
         plate = self.settings.plate
         material = self.material
         if plate is None or material is None:
-            error = resolve_error_norms(field, resolve_exact_academic(self._grid, self._time))
+            error = error_norms(field, exact_academic_field(self._grid, self._time))
             return FrameResult(self._generation, self._time, steps, heat.duration_s, field, max_temperature, probe_values, error, False, ACADEMIC_COLOR_RANGE, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0)
-        self._fixed_range = resolve_fixed_color_range(self._fixed_range, field, plate.ambient_temperature_c, plate.initial_temperature_c)
+        self._fixed_range = fixed_color_range(self._fixed_range, field, plate.ambient_temperature_c, plate.initial_temperature_c)
         return FrameResult(
             generation=self._generation,
             time=self._time,
@@ -390,9 +390,9 @@ class SimulationSession:
             max_temperature=max_temperature,
             probe_values=probe_values,
             error=None,
-            over_limit=resolve_over_limit(max_temperature, material),
+            over_limit=is_over_limit(max_temperature, material),
             fixed_color_range=self._fixed_range,
-            energy_j=resolve_plate_energy_j(field, self._grid, self._coefficients),
+            energy_j=plate_energy_j(field, self._grid, self._coefficients),
             energy_start_j=heat.energy_start_j,
             heat_source_j=heat.source_j,
             heat_heater_j=heat.heater_j,

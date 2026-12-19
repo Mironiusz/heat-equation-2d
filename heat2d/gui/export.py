@@ -17,7 +17,7 @@ class ExportError(RuntimeError):
         self.path = path
 
 
-def apply_png_export(widget: QWidget, scenario: ScenarioKind, output_dir: Path, now: datetime) -> Path:
+def save_png(widget: QWidget, scenario: ScenarioKind, output_dir: Path, now: datetime) -> Path:
     """Zapisuje zrzut widżetu (razem z panelem OpenGL) do PNG i zwraca ścieżkę pliku.
 
     Katalog jest zakładany przy pierwszym zapisie. Nazwa pliku to

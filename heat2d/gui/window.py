@@ -9,13 +9,13 @@ from pathlib import Path
 from PySide6.QtCore import Qt, QTimer, Signal
 from PySide6.QtWidgets import QApplication, QLabel, QMainWindow, QMessageBox, QScrollArea, QSplitter, QWidget
 
-from heat2d.config_file import SimulationConfigError, fetch_simulation_config
+from heat2d.config_file import SimulationConfigError, load_config
 from heat2d.gui.controls import ControlPanel, PanelName
-from heat2d.gui.export import ExportError, apply_png_export
+from heat2d.gui.export import ExportError, save_png
 from heat2d.gui.panels import CENTIMETERS, DIMENSIONLESS, HeatMapPanel, PowerBalancePanel, SurfacePanel, TimePlotMode, TimePlotPanel
 from heat2d.model import FrameResult, SimulationConfig
 from heat2d.settings import DEFAULT_CONFIG_PATH, FRAME_INTERVAL_MS, OUTPUT_DIR, ColorScaleMode, SettingKey
-from heat2d.simulation import SimulationSession, resolve_auto_color_range
+from heat2d.simulation import SimulationSession, auto_color_range
 
 _ERROR_LABELS = ("błąd max", "błąd RMS")
 _FPS_WINDOW_S = 1.0
@@ -36,7 +36,7 @@ def run_app(config_path: Path = DEFAULT_CONFIG_PATH) -> int:
     """
     app = QApplication(sys.argv)
     try:
-        config = fetch_simulation_config(config_path)
+        config = load_config(config_path)
     except SimulationConfigError as error:
         print(f"Błąd konfiguracji: {error}", file=sys.stderr)
         QMessageBox.critical(None, "Błąd konfiguracji", f"Plik konfiguracyjny jest błędny:\n\n{error}")
@@ -187,7 +187,7 @@ class MainWindow(QMainWindow):
     def _on_export(self) -> None:
         """Zapisuje zrzut całego okna do `output/`, wynik albo błąd pokazuje w pasku stanu. Symulacja się nie zatrzymuje."""
         try:
-            path = apply_png_export(self, self._session.scenario, OUTPUT_DIR, datetime.now())
+            path = save_png(self, self._session.scenario, OUTPUT_DIR, datetime.now())
         except ExportError as error:
             self.statusBar().showMessage(str(error), _EXPORT_MESSAGE_MS)
             return
@@ -231,7 +231,7 @@ class MainWindow(QMainWindow):
         frame = self._session.advance_frame(self._heat_map.heater_input()) if self._playing else self._session.current_frame()
         if frame.generation != self._generation:
             self._reset_panels(frame)
-        color_range = frame.fixed_color_range if self._color_mode == ColorScaleMode.FIXED else resolve_auto_color_range(frame.field)
+        color_range = frame.fixed_color_range if self._color_mode == ColorScaleMode.FIXED else auto_color_range(frame.field)
         grid = self._session.grid
         if self._heat_map.isVisible():
             self._heat_map.update_field(frame.field, color_range, grid)

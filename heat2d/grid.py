@@ -85,10 +85,10 @@ def build_grid(width_m: float, height_m: float, grid_nodes: int, dirichlet: bool
     nodes_x, nodes_y = (grid_nodes, short_nodes) if width_m >= height_m else (short_nodes, grid_nodes)
     x_m = np.linspace(0.0, width_m, nodes_x)
     y_m = np.linspace(0.0, height_m, nodes_y)
-    return Grid(x_m=x_m, y_m=y_m, weights_x=_build_trapezoid_weights(x_m), weights_y=_build_trapezoid_weights(y_m), dirichlet=dirichlet)
+    return Grid(x_m=x_m, y_m=y_m, weights_x=trapezoid_weights(x_m), weights_y=trapezoid_weights(y_m), dirichlet=dirichlet)
 
 
-def _build_trapezoid_weights(coordinates: np.ndarray) -> np.ndarray:
+def trapezoid_weights(coordinates: np.ndarray) -> np.ndarray:
     """Zwraca wagi trapezowe węzłów: połowę odległości do każdego sąsiada, więc węzły końcowe mają pół oczka."""
     gaps = np.diff(coordinates)
     weights = np.zeros(coordinates.size)
@@ -97,12 +97,12 @@ def _build_trapezoid_weights(coordinates: np.ndarray) -> np.ndarray:
     return weights
 
 
-def _build_nearest_index(coordinates: np.ndarray, value: float) -> int:
+def _nearest_node(coordinates: np.ndarray, value: float) -> int:
     """Zwraca indeks węzła najbliższego podanej współrzędnej."""
     return int(np.argmin(np.abs(coordinates - value)))
 
 
-def build_source_distribution(grid: Grid, source: SourceSettings) -> np.ndarray:
+def source_distribution(grid: Grid, source: SourceSettings) -> np.ndarray:
     """Zwraca udział mocy źródła w każdym węźle, sumujący się dokładnie do 1.
 
     Moc dostają węzły leżące w kwadracie źródła, proporcjonalnie do pola swojej komórki. Gdy w kwadracie
@@ -114,11 +114,11 @@ def build_source_distribution(grid: Grid, source: SourceSettings) -> np.ndarray:
     total = float(share.sum())
     if total > 0.0:
         return share / total
-    share[_build_nearest_index(grid.x_m, source.center_x_m), _build_nearest_index(grid.y_m, source.center_y_m)] = 1.0
+    share[_nearest_node(grid.x_m, source.center_x_m), _nearest_node(grid.y_m, source.center_y_m)] = 1.0
     return share
 
 
-def build_heater_power(grid: Grid, heater: HeaterInput, settings: HeaterSettings) -> np.ndarray:
+def heater_power_w(grid: Grid, heater: HeaterInput, settings: HeaterSettings) -> np.ndarray:
     """Zwraca moc nagrzewnicy w W przypadającą na każdy węzeł płytki.
 
     Waga punktu to Gauss `g = exp(-r^2 / (2 * sigma^2))` przycięty do koła `r <= R`, `sigma = HEATER_SIGMA_RATIO * R`.
@@ -139,7 +139,7 @@ def build_heater_power(grid: Grid, heater: HeaterInput, settings: HeaterSettings
     weights = np.where(squared <= radius**2, np.exp(-squared / (2 * sigma**2)), 0.0)
     normalization = float(weights.sum()) * spacing_x * spacing_y
     if normalization == 0.0:
-        nearest = (_build_nearest_index(grid.x_m, heater.x_m), _build_nearest_index(grid.y_m, heater.y_m))
+        nearest = (_nearest_node(grid.x_m, heater.x_m), _nearest_node(grid.y_m, heater.y_m))
         power[nearest] = settings.power_w * grid.area_weights[nearest] / (spacing_x * spacing_y)
         return power
     on_x = (index_x >= 0) & (index_x < grid.shape[0])
@@ -150,7 +150,7 @@ def build_heater_power(grid: Grid, heater: HeaterInput, settings: HeaterSettings
     return power
 
 
-def build_initial_field(grid: Grid, scenario: ScenarioSettings) -> np.ndarray:
+def initial_field(grid: Grid, scenario: ScenarioSettings) -> np.ndarray:
     """Buduje pole temperatury na starcie scenariusza.
 
     Scenariusz akademicki (bez płytki) startuje od `sin(pi * x) * sin(pi * y)` z zerami na brzegu,
@@ -164,7 +164,7 @@ def build_initial_field(grid: Grid, scenario: ScenarioSettings) -> np.ndarray:
     return np.full(grid.shape, scenario.plate.initial_temperature_c)
 
 
-def build_probe_points(grid: Grid, scenario: ScenarioSettings) -> tuple[ProbePoint, ...]:
+def probe_points(grid: Grid, scenario: ScenarioSettings) -> tuple[ProbePoint, ...]:
     """Zwraca punkty kontrolne jako najbliższe węzły do punktów z `PROBE_LAYOUT`, a w elemencie także do środka źródła.
 
     Scenariusz akademicki nie ma punktów kontrolnych, bo jego wykres pokazuje błąd.
@@ -175,4 +175,4 @@ def build_probe_points(grid: Grid, scenario: ScenarioSettings) -> tuple[ProbePoi
     targets = [(label, fraction_x * plate.width_m, fraction_y * plate.height_m) for label, fraction_x, fraction_y in PROBE_LAYOUT]
     if scenario.source is not None:
         targets.append((SOURCE_PROBE_LABEL, scenario.source.center_x_m, scenario.source.center_y_m))
-    return tuple(ProbePoint(label, _build_nearest_index(grid.x_m, x_m), _build_nearest_index(grid.y_m, y_m)) for label, x_m, y_m in targets)
+    return tuple(ProbePoint(label, _nearest_node(grid.x_m, x_m), _nearest_node(grid.y_m, y_m)) for label, x_m, y_m in targets)

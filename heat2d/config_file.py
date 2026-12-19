@@ -11,7 +11,7 @@ from enum import StrEnum
 from pathlib import Path
 
 from heat2d.model import HeaterSettings, LimitKind, Material, PlateSettings, ScenarioSettings, SimulationConfig, SourcedValue, SourceSettings
-from heat2d.physics import resolve_heat_transfer_max, resolve_source_in_plate
+from heat2d.physics import fit_source_to_plate, max_heat_transfer
 from heat2d.settings import (
     AMBIENT_TEMPERATURE_RANGE,
     CYCLE_RANGE,
@@ -72,7 +72,7 @@ class SimulationConfigError(ValueError):
         self.expected = expected
 
 
-def fetch_simulation_config(path: Path) -> SimulationConfig:
+def load_config(path: Path) -> SimulationConfig:
     """Wczytuje plik konfiguracyjny, sprawdza każde pole i przelicza jednostki na SI.
 
     Zgłasza `SimulationConfigError`, gdy pliku brak, gdy TOML ma błąd składni, gdy brakuje klucza albo jest klucz
@@ -250,7 +250,7 @@ def _build_plate(table: Mapping[str, object], prefix: str, materials: Mapping[st
     if material_key not in materials:
         raise SimulationConfigError(_join(prefix, "material"), material_key, f"materiał z sekcji materials: {', '.join(materials)}")
     thickness = _read_in_range(table, "thickness_mm", prefix, THICKNESS_RANGE, _MM, "mm")
-    heat_transfer_max = resolve_heat_transfer_max(materials[material_key], thickness)
+    heat_transfer_max = max_heat_transfer(materials[material_key], thickness)
     heat_transfer_bounds = SliderRange(HEAT_TRANSFER_RANGE.low, heat_transfer_max, HEAT_TRANSFER_RANGE.log_scale)
     return PlateSettings(
         material_key=material_key,
@@ -274,7 +274,7 @@ def _build_source(table: Mapping[str, object], prefix: str, plate: PlateSettings
         cycle_on_s=_read_in_range(table, "cycle_on_s", prefix, CYCLE_RANGE, unit="s"),
         cycle_off_s=_read_in_range(table, "cycle_off_s", prefix, CYCLE_RANGE, unit="s"),
     )
-    fitted = resolve_source_in_plate(source, plate)
+    fitted = fit_source_to_plate(source, plate)
     for key, given, allowed in (
         ("source_size_cm", source.size_m, fitted.size_m),
         ("source_center_x_cm", source.center_x_m, fitted.center_x_m),

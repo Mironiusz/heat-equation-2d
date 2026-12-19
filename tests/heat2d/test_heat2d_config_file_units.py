@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from heat2d.config_file import SimulationConfigError, fetch_simulation_config
+from heat2d.config_file import SimulationConfigError, load_config
 from heat2d.model import LimitKind, SimulationConfig
 from heat2d.settings import ScenarioKind, SourceProfile
 
@@ -25,7 +25,7 @@ def _replace_once(text: str, old: str, new: str) -> str:
 def _load_error(tmp_path: Path, text: str) -> SimulationConfigError:
     """Wczytuje zepsutą konfigurację i zwraca zgłoszony błąd."""
     with pytest.raises(SimulationConfigError) as caught:
-        fetch_simulation_config(_write_config(tmp_path, text))
+        load_config(_write_config(tmp_path, text))
     return caught.value
 
 
@@ -60,7 +60,7 @@ def test_missing_file_reports_path(tmp_path: Path) -> None:
     """Brak pliku daje błąd ze ścieżką pliku jako polem."""
     path = tmp_path / "brak.toml"
     with pytest.raises(SimulationConfigError) as caught:
-        fetch_simulation_config(path)
+        load_config(path)
     assert caught.value.field_path == str(path)
     assert caught.value.value is None
 
@@ -140,7 +140,7 @@ def test_grid_above_default_limit_is_reported(tmp_path: Path, config_text: str) 
 def test_heat_transfer_above_biot_limit_for_fr4_is_reported(tmp_path: Path, config_text: str) -> None:
     """Na FR4 grubości 2 mm granica Biota to 14.5 W/(m^2 K), więc 20 jest błędem, a 10 nie."""
     text = _replace_once(config_text, 'material = "carbon_steel"', 'material = "fr4"')
-    fetch_simulation_config(_write_config(tmp_path, text))
+    load_config(_write_config(tmp_path, text))
     cooling_tail = "heat_transfer_w_m2k = 10.0\ngrid_nodes = 200\ntime_step_s = 0.1\n"
     error = _load_error(tmp_path, _replace_once(text, cooling_tail, cooling_tail.replace("10.0", "20.0")))
     assert error.field_path == "scenarios.cooling.heat_transfer_w_m2k"

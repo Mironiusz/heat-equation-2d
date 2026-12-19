@@ -10,7 +10,7 @@ from filmy_encoder import FRAMES_PER_SECOND
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QImage, QPainter
 
-from heat2d.config_file import fetch_simulation_config
+from heat2d.config_file import load_config
 from heat2d.model import ColorRange, FrameResult, HeaterInput
 from heat2d.settings import COLORMAP_NAME, DEFAULT_CONFIG_PATH, HEATER_SCENARIOS, SettingKey
 from heat2d.simulation import SimulationSession
@@ -27,7 +27,7 @@ def build_session(changes: Mapping[SettingKey, float | str]) -> SimulationSessio
 
     Zmiana scenariusza musi stać w `changes` pierwsza, bo kolejne ustawienia trafiają do bieżącego scenariusza.
     """
-    session = SimulationSession(fetch_simulation_config(DEFAULT_CONFIG_PATH))
+    session = SimulationSession(load_config(DEFAULT_CONFIG_PATH))
     session.apply_changes(changes)
     session.restart()
     session.set_heater_mode(session.scenario in HEATER_SCENARIOS)

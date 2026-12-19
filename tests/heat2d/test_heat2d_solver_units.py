@@ -6,8 +6,8 @@ import scipy.sparse.linalg
 
 from heat2d.grid import Grid, build_grid
 from heat2d.model import PlateSettings, SimulationConfig
-from heat2d.physics import PlateCoefficients, build_academic_coefficients, build_plate_coefficients
-from heat2d.solver import build_crank_nicolson_solver, build_operator_1d
+from heat2d.physics import PlateCoefficients, academic_coefficients, plate_coefficients
+from heat2d.solver import build_crank_nicolson_solver, operator_1d
 
 _TOLERANCE = 1e-10
 
@@ -18,8 +18,8 @@ def _reference_step(grid: Grid, coefficients: PlateCoefficients, time_step: floa
     Przy Dirichlecie liczy tylko wnętrze, a brzeg zostawia równy 0, tak jak solver aplikacji.
     """
     robin_ratio = coefficients.edge_loss / coefficients.conductance
-    weights_x, stiffness_x = build_operator_1d(grid.x_m, robin_ratio, grid.dirichlet)
-    weights_y, stiffness_y = build_operator_1d(grid.y_m, robin_ratio, grid.dirichlet)
+    weights_x, stiffness_x = operator_1d(grid.x_m, robin_ratio, grid.dirichlet)
+    weights_y, stiffness_y = operator_1d(grid.y_m, robin_ratio, grid.dirichlet)
     mass_x, mass_y = scipy.sparse.diags(weights_x), scipy.sparse.diags(weights_y)
     area = scipy.sparse.kron(mass_x, mass_y)
     operator = coefficients.conductance * (scipy.sparse.kron(stiffness_x, mass_y) + scipy.sparse.kron(mass_x, stiffness_y)) + coefficients.surface_loss * area
@@ -42,7 +42,7 @@ def _relative_difference(actual: np.ndarray, expected: np.ndarray) -> float:
 def test_robin_step_matches_sparse_lu_on_rectangular_plate(simulation_config: SimulationConfig) -> None:
     """Krok na prostokątnej płytce z Robinem, ujściem przez powierzchnie i mocą zgadza się z splu do 1e-10."""
     plate = PlateSettings("aluminum", 0.12, 0.07, 0.0016, 20.0, 15.0, 10.0)
-    coefficients = build_plate_coefficients(simulation_config.materials["aluminum"], plate)
+    coefficients = plate_coefficients(simulation_config.materials["aluminum"], plate)
     grid = build_grid(plate.width_m, plate.height_m, 41, False)
     generator = np.random.default_rng(7)
     field = 20.0 + 30.0 * generator.random(grid.shape)
@@ -56,7 +56,7 @@ def test_robin_step_matches_sparse_lu_on_rectangular_plate(simulation_config: Si
 def test_dirichlet_step_matches_sparse_lu_and_keeps_boundary_zero() -> None:
     """Krok akademicki z Dirichletem zgadza się z splu do 1e-10, a brzeg zostaje równy 0."""
     grid = build_grid(1.0, 1.0, 33, True)
-    coefficients = build_academic_coefficients()
+    coefficients = academic_coefficients()
     field = np.zeros(grid.shape)
     field[1:-1, 1:-1] = np.random.default_rng(3).random((31, 31))
     zero_power = np.zeros(grid.shape)
@@ -71,7 +71,7 @@ def test_advance_does_not_modify_inputs(simulation_config: SimulationConfig) -> 
     """Krok zwraca nowe pole i nie zmienia tablic wejściowych."""
     plate = PlateSettings("copper", 0.05, 0.05, 0.002, 20.0, 20.0, 10.0)
     grid = build_grid(plate.width_m, plate.height_m, 11, False)
-    solver = build_crank_nicolson_solver(grid, build_plate_coefficients(simulation_config.materials["copper"], plate), 0.1)
+    solver = build_crank_nicolson_solver(grid, plate_coefficients(simulation_config.materials["copper"], plate), 0.1)
     field = np.full(grid.shape, 50.0)
     power = np.ones(grid.shape)
     solver.advance(field, power, power)

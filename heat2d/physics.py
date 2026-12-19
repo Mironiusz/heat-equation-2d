@@ -25,7 +25,7 @@ class PlateCoefficients:
     ambient_c: float
 
 
-def build_plate_coefficients(material: Material, plate: PlateSettings) -> PlateCoefficients:
+def plate_coefficients(material: Material, plate: PlateSettings) -> PlateCoefficients:
     """Składa współczynniki równania węzłowego cienkiej płytki z materiału i ustawień płytki."""
     return PlateCoefficients(
         heat_capacity=material.density.value * material.specific_heat.value * plate.thickness_m,
@@ -36,12 +36,12 @@ def build_plate_coefficients(material: Material, plate: PlateSettings) -> PlateC
     )
 
 
-def build_academic_coefficients() -> PlateCoefficients:
+def academic_coefficients() -> PlateCoefficients:
     """Zwraca współczynniki bezwymiarowego scenariusza akademickiego: `u_t = u_xx + u_yy` bez ujścia ciepła."""
     return PlateCoefficients(heat_capacity=1.0, conductance=1.0, surface_loss=0.0, edge_loss=0.0, ambient_c=0.0)
 
 
-def resolve_heat_transfer_max(material: Material, thickness_m: float) -> float:
+def max_heat_transfer(material: Material, thickness_m: float) -> float:
     """Zwraca największy dopuszczalny współczynnik przejmowania ciepła dla materiału i grubości.
 
     Górna granica to mniejsza z wartości: stały limit suwaka albo granica Biota `BIOT_LIMIT * k_poprzek / d`,
@@ -50,7 +50,7 @@ def resolve_heat_transfer_max(material: Material, thickness_m: float) -> float:
     return min(HEAT_TRANSFER_MAX_W_M2K, BIOT_LIMIT * material.conductivity_through.value / thickness_m)
 
 
-def resolve_source_in_plate(source: SourceSettings, plate: PlateSettings) -> SourceSettings:
+def fit_source_to_plate(source: SourceSettings, plate: PlateSettings) -> SourceSettings:
     """Dociąga kwadratowe źródło tak, żeby w całości leżało na płytce.
 
     Bok jest obcinany do `min(górna granica suwaka, szerokość, wysokość)`, a środek do przedziału
@@ -63,7 +63,7 @@ def resolve_source_in_plate(source: SourceSettings, plate: PlateSettings) -> Sou
     return replace(source, size_m=size, center_x_m=center_x, center_y_m=center_y)
 
 
-def resolve_source_power_w(source: SourceSettings, time_s: float) -> float:
+def source_power_w(source: SourceSettings, time_s: float) -> float:
     """Zwraca moc źródła elementu w chwili `time_s`.
 
     Profil stały daje zawsze pełną moc. Profil cykliczny daje pełną moc w pierwszych `cycle_on_s` sekundach
@@ -75,13 +75,13 @@ def resolve_source_power_w(source: SourceSettings, time_s: float) -> float:
     return source.power_w if math.fmod(time_s, period) < source.cycle_on_s else 0.0
 
 
-def resolve_exact_academic(grid: Grid, time: float) -> np.ndarray:
+def exact_academic_field(grid: Grid, time: float) -> np.ndarray:
     """Zwraca rozwiązanie dokładne scenariusza akademickiego `exp(-2 * pi^2 * t) * sin(pi * x) * sin(pi * y)` na węzłach siatki."""
     decay = math.exp(-2.0 * math.pi**2 * time)
     return decay * np.outer(np.sin(math.pi * grid.x_m), np.sin(math.pi * grid.y_m))
 
 
-def resolve_error_norms(field: np.ndarray, exact: np.ndarray) -> ErrorNorms:
+def error_norms(field: np.ndarray, exact: np.ndarray) -> ErrorNorms:
     """Liczy błąd maksymalny i średniokwadratowy pola akademickiego względem rozwiązania dokładnego.
 
     Oba pola obejmują całą siatkę, ale błąd jest liczony tylko po węzłach wnętrza, które liczy solver.
@@ -91,12 +91,12 @@ def resolve_error_norms(field: np.ndarray, exact: np.ndarray) -> ErrorNorms:
     return ErrorNorms(max_abs=float(np.max(np.abs(difference))), rms=float(np.sqrt(np.mean(difference**2))))
 
 
-def resolve_plate_energy_j(field: np.ndarray, grid: Grid, coefficients: PlateCoefficients) -> float:
+def plate_energy_j(field: np.ndarray, grid: Grid, coefficients: PlateCoefficients) -> float:
     """Zwraca energię cieplną płytki `C * suma(w * u)` liczoną względem 0 stopni C, w J."""
     return coefficients.heat_capacity * float(np.vdot(grid.area_weights, field))
 
 
-def resolve_heat_loss_split_w(field: np.ndarray, grid: Grid, coefficients: PlateCoefficients) -> tuple[float, float]:
+def surface_and_edge_loss_w(field: np.ndarray, grid: Grid, coefficients: PlateCoefficients) -> tuple[float, float]:
     """Zwraca moc oddawaną do otoczenia osobno przez obie powierzchnie i przez krawędzie płytki, w W.
 
     Ujście przez powierzchnie to `suma(2h * w * (u - T_ot))`, a przez krawędzie `suma(h d * l * (u - T_ot))` po wszystkich węzłach.
@@ -107,13 +107,13 @@ def resolve_heat_loss_split_w(field: np.ndarray, grid: Grid, coefficients: Plate
     return surface, edges
 
 
-def resolve_heat_loss_w(field: np.ndarray, grid: Grid, coefficients: PlateCoefficients) -> float:
+def heat_loss_w(field: np.ndarray, grid: Grid, coefficients: PlateCoefficients) -> float:
     """Zwraca moc oddawaną do otoczenia przez obie powierzchnie i krawędzie płytki razem, w W."""
-    surface, edges = resolve_heat_loss_split_w(field, grid, coefficients)
+    surface, edges = surface_and_edge_loss_w(field, grid, coefficients)
     return surface + edges
 
 
-def resolve_power_balance(frame: FrameResult) -> PowerBalance | None:
+def power_balance(frame: FrameResult) -> PowerBalance | None:
     """Zwraca moce średnie klatki: ciepło jej kroków podzielone przez ich czas `steps * dt`.
 
     `energy_rate_w` to różnica energii płytki na końcu i na początku klatki przez ten sam czas, a obie energie
@@ -135,6 +135,6 @@ def resolve_power_balance(frame: FrameResult) -> PowerBalance | None:
     )
 
 
-def resolve_over_limit(max_temperature_c: float, material: Material) -> bool:
+def is_over_limit(max_temperature_c: float, material: Material) -> bool:
     """Sprawdza, czy najwyższa temperatura płytki przekracza temperaturę graniczną materiału."""
     return max_temperature_c > material.temperature_limit_c.value

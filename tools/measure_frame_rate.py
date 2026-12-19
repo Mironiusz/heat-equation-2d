@@ -10,7 +10,7 @@ import sys
 from PySide6.QtCore import QEventLoop, Qt, QTimer
 from PySide6.QtWidgets import QApplication
 
-from heat2d.config_file import fetch_simulation_config
+from heat2d.config_file import load_config
 from heat2d.gui.window import MainWindow
 from heat2d.settings import DEFAULT_CONFIG_PATH, BalanceCurve, ScenarioKind, SettingKey
 
@@ -27,7 +27,7 @@ def measure_frame_rate(grid_nodes: int, warmup_s: float = 2.0, measure_s: float 
     przez `measure_s` sekund.
     Wymaga działającej instancji `QApplication`.
     """
-    config = fetch_simulation_config(DEFAULT_CONFIG_PATH)
+    config = load_config(DEFAULT_CONFIG_PATH)
     window = MainWindow(config)
     time_step = config.scenarios[_MEASURED_SCENARIO].time_step
     window.controls.set_grid_limit_full(True)

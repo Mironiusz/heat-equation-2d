@@ -21,7 +21,7 @@ from PySide6.QtWidgets import (
 )
 
 from heat2d.model import PlateSettings, SourceSettings
-from heat2d.physics import resolve_heat_transfer_max
+from heat2d.physics import max_heat_transfer
 from heat2d.settings import (
     AMBIENT_TEMPERATURE_RANGE,
     BALANCE_CURVE_LABELS,
@@ -103,7 +103,7 @@ class _ValueSlider(QWidget):
     def set_range(self, bounds: SliderRange) -> None:
         """Ustawia zakres suwaka i obcina do niego bieżącą wartość bez wysyłania sygnału."""
         self._range = bounds
-        self._slider.setRange(0, self._resolve_positions())
+        self._slider.setRange(0, self._position_count())
         self.set_value(self._value)
 
     def set_unit(self, unit: str) -> None:
@@ -123,7 +123,7 @@ class _ValueSlider(QWidget):
         """Zwraca bieżącą wartość w jednostkach SI."""
         return self._value
 
-    def _resolve_positions(self) -> int:
+    def _position_count(self) -> int:
         """Zwraca liczbę pozycji suwaka dla bieżącego zakresu."""
         return _SLIDER_STEPS
 
@@ -151,7 +151,7 @@ class _ValueSlider(QWidget):
 class LinearSlider(_ValueSlider):
     """Suwak w skali liniowej, którego krok to najmniejsza wartość widoczna w etykiecie (np. 1 węzeł, 0.1 cm)."""
 
-    def _resolve_positions(self) -> int:
+    def _position_count(self) -> int:
         """Jedna pozycja na każdą wartość z dokładnością etykiety, co najmniej jedna pozycja."""
         return max(1, round((self._range.high - self._range.low) * self._display_scale * 10**self._decimals))
 
@@ -160,11 +160,11 @@ class LinearSlider(_ValueSlider):
         span = self._range.high - self._range.low
         if span <= 0.0:
             return 0
-        return round((value - self._range.low) / span * self._resolve_positions())
+        return round((value - self._range.low) / span * self._position_count())
 
     def _to_value(self, position: int) -> float:
         """Wartość liniowo między granicami zakresu."""
-        return self._range.low + (self._range.high - self._range.low) * position / self._resolve_positions()
+        return self._range.low + (self._range.high - self._range.low) * position / self._position_count()
 
 
 class LogSlider(_ValueSlider):
@@ -224,7 +224,7 @@ class ControlPanel(QWidget):
         self._full_limit_radio.setChecked(grid_limit_full)
         self._default_limit_radio.setChecked(not grid_limit_full)
         time_unit = "" if settings.plate is None else "s"
-        self._sync_slider(SettingKey.GRID_NODES, self._resolve_grid_range(kind, grid_limit_full), settings.grid_nodes)
+        self._sync_slider(SettingKey.GRID_NODES, self._grid_range(kind, grid_limit_full), settings.grid_nodes)
         self._sync_slider(SettingKey.TIME_STEP, TIME_STEP_RANGES[kind], settings.time_step, time_unit)
         self._sync_slider(SettingKey.TEMPO, TEMPO_RANGES[kind], settings.tempo, time_unit)
         if settings.plate is not None:
@@ -252,7 +252,7 @@ class ControlPanel(QWidget):
         """Przestawia checkbox krzywej bilansu tak, jakby zrobił to użytkownik (używane przez narzędzie pomiaru FPS)."""
         self._balance_checks[curve].setChecked(checked)
 
-    def _resolve_grid_range(self, kind: ScenarioKind, grid_limit_full: bool) -> SliderRange:
+    def _grid_range(self, kind: ScenarioKind, grid_limit_full: bool) -> SliderRange:
         """Zakres suwaka siatki: od minimum scenariusza do limitu 200 albo pełnego."""
         return SliderRange(GRID_NODES_MIN[kind], GRID_NODES_FULL_LIMIT if grid_limit_full else GRID_NODES_LIMIT_DEFAULT, False)
 
@@ -273,7 +273,7 @@ class ControlPanel(QWidget):
         self._sync_slider(SettingKey.INITIAL_TEMPERATURE, INITIAL_TEMPERATURE_RANGE, plate.initial_temperature_c)
         self._sync_slider(SettingKey.AMBIENT_TEMPERATURE, AMBIENT_TEMPERATURE_RANGE, plate.ambient_temperature_c)
         material = session.materials[plate.material_key]
-        heat_transfer_bounds = SliderRange(HEAT_TRANSFER_RANGE.low, resolve_heat_transfer_max(material, plate.thickness_m), False)
+        heat_transfer_bounds = SliderRange(HEAT_TRANSFER_RANGE.low, max_heat_transfer(material, plate.thickness_m), False)
         self._sync_slider(SettingKey.HEAT_TRANSFER, heat_transfer_bounds, plate.heat_transfer_w_m2k)
 
     def _sync_source(self, plate: PlateSettings, source: SourceSettings) -> None:

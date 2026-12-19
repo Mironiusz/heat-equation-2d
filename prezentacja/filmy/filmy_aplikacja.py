@@ -4,7 +4,7 @@ from PySide6.QtCore import QEvent, QPointF, Qt
 from PySide6.QtGui import QImage, QMouseEvent
 from PySide6.QtWidgets import QApplication
 
-from heat2d.config_file import fetch_simulation_config
+from heat2d.config_file import load_config
 from heat2d.gui.panels import CENTIMETERS
 from heat2d.gui.window import MainWindow
 from heat2d.model import FrameResult
@@ -27,7 +27,7 @@ class ApplicationRecorder:
 
         Licznik FPS jest ukryty, bo robienie zrzutów spowalnia okno i licznik pokazywałby prędkość nagrywania.
         """
-        self.window = MainWindow(fetch_simulation_config(DEFAULT_CONFIG_PATH))
+        self.window = MainWindow(load_config(DEFAULT_CONFIG_PATH))
         self.window.setAttribute(Qt.WidgetAttribute.WA_DontShowOnScreen)
         self.window.resize(*FILM_SIZE)
         self.window._fps_label.hide()

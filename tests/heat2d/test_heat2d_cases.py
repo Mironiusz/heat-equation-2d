@@ -8,7 +8,7 @@ import pytest
 
 from heat2d.grid import build_grid
 from heat2d.model import ErrorNorms, FrameResult, HeaterInput, PowerBalance, SimulationConfig
-from heat2d.physics import build_academic_coefficients, build_plate_coefficients, resolve_error_norms, resolve_exact_academic, resolve_heat_loss_w, resolve_power_balance
+from heat2d.physics import academic_coefficients, error_norms, exact_academic_field, heat_loss_w, plate_coefficients, power_balance
 from heat2d.settings import ScenarioKind, SettingKey, SourceProfile
 from heat2d.simulation import SimulationSession
 from heat2d.solver import build_crank_nicolson_solver
@@ -30,12 +30,12 @@ def _academic_error(grid_nodes: int) -> ErrorNorms:
     grid = build_grid(1.0, 1.0, grid_nodes, True)
     time_step = grid.spacing_x / 4
     steps = round(_CONVERGENCE_TIME / time_step)
-    solver = build_crank_nicolson_solver(grid, build_academic_coefficients(), time_step)
+    solver = build_crank_nicolson_solver(grid, academic_coefficients(), time_step)
     field = np.outer(np.sin(math.pi * grid.x_m), np.sin(math.pi * grid.y_m))
     zero = np.zeros(grid.shape)
     for _ in range(steps):
         field = solver.advance(field, zero, zero)
-    return resolve_error_norms(field, resolve_exact_academic(grid, steps * time_step))
+    return error_norms(field, exact_academic_field(grid, steps * time_step))
 
 
 def _run_until(session: SimulationSession, time_s: float) -> FrameResult:
@@ -48,7 +48,7 @@ def _run_until(session: SimulationSession, time_s: float) -> FrameResult:
 
 def _require_balance(frame: FrameResult) -> PowerBalance:
     """Bilans mocy klatki z krokami, brak bilansu oznacza błąd testu."""
-    balance = resolve_power_balance(frame)
+    balance = power_balance(frame)
     assert balance is not None
     return balance
 
@@ -120,7 +120,7 @@ def test_element_reaches_power_balance_at_constant_power(simulation_config: Simu
         frame = session.advance_frame(_IDLE_HEATER)
         rate = abs(frame.energy_j - previous_energy) / session.settings.tempo / source.power_w
         previous_energy = frame.energy_j
-    power_lost = resolve_heat_loss_w(frame.field, session.grid, build_plate_coefficients(session.material, plate))
+    power_lost = heat_loss_w(frame.field, session.grid, plate_coefficients(session.material, plate))
     assert abs(power_lost - source.power_w) / source.power_w <= _EQUILIBRIUM_TOLERANCE
 
 
@@ -198,10 +198,10 @@ def test_frame_without_steps_has_no_power_point_and_academic_heat_is_zero(simula
     """Klatka bez kroków nie daje punktu bilansu, a klatka akademicka z krokami ma zerowe energie i ciepła (kryterium 8)."""
     session = SimulationSession(simulation_config)
     session.apply_changes({SettingKey.SCENARIO: ScenarioKind.COOLING.value, SettingKey.GRID_NODES: 30.0, SettingKey.TIME_STEP: 0.5, SettingKey.TEMPO: 0.1})
-    assert resolve_power_balance(session.current_frame()) is None
+    assert power_balance(session.current_frame()) is None
     short = session.advance_frame(_IDLE_HEATER)
     assert short.steps == 0
-    assert resolve_power_balance(short) is None
+    assert power_balance(short) is None
     session.apply_changes({SettingKey.SCENARIO: ScenarioKind.ACADEMIC.value, SettingKey.GRID_NODES: 21.0})
     academic = session.advance_frame(_IDLE_HEATER)
     assert academic.steps > 0

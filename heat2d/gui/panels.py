@@ -16,7 +16,7 @@ from PySide6.QtWidgets import QGraphicsEllipseItem, QLabel, QStackedWidget, QVBo
 
 from heat2d.grid import Grid
 from heat2d.model import ColorRange, FrameResult, HeaterInput, PowerBalance
-from heat2d.physics import resolve_power_balance
+from heat2d.physics import power_balance
 from heat2d.settings import BALANCE_CURVE_LABELS, BALANCE_CURVES_AT_START, COLORMAP_NAME, SURFACE_HEIGHT_RATIO, SURFACE_MAX_NODES, BalanceCurve
 
 _HEATER_PEN = QPen(QColor(0, 220, 255), 0)
@@ -67,7 +67,7 @@ def _join_readout(parts: Iterable[str]) -> str:
     return _READOUT_SEPARATOR.join(part.replace(" ", _NO_BREAK_SPACE).replace("/", "/" + _WORD_JOINER) for part in parts)
 
 
-def _build_colormap() -> pg.ColorMap:
+def _colormap() -> pg.ColorMap:
     """Zwraca kolormapę wspólną dla mapy ciepła i powierzchni 3D."""
     return pg.colormap.get(COLORMAP_NAME)
 
@@ -99,7 +99,7 @@ class HeatMapPanel(QWidget):
         self._plot_item.setAspectLocked(True)
         self._image = pg.ImageItem()
         self._plot_item.addItem(self._image)
-        self._color_bar = pg.ColorBarItem(colorMap=_build_colormap(), interactive=False, width=15)
+        self._color_bar = pg.ColorBarItem(colorMap=_colormap(), interactive=False, width=15)
         self._color_bar.setImageItem(self._image, insert_in=self._plot_item)
         self._circle = QGraphicsEllipseItem()
         self._circle.setPen(_HEATER_PEN)
@@ -207,7 +207,7 @@ class SurfacePanel(QWidget):
         self._surface = gl.GLSurfacePlotItem(computeNormals=False, smooth=True)
         self._surface.setVisible(False)
         self._view.addItem(self._surface)
-        self._colormap = _build_colormap()
+        self._colormap = _colormap()
         self._unit = CENTIMETERS
         self._geometry: tuple[int, int, float, float] | None = None
         layout = QVBoxLayout(self)
@@ -324,7 +324,7 @@ class TimePlotPanel(QWidget):
 
         W trybie błędu punkty z zerowym błędem są pomijane, bo nie da się ich narysować na osi logarytmicznej.
         """
-        values = self._resolve_values(frame)
+        values = self._plotted_values(frame)
         self._readout.setText(self._format_readout(values))
         if frame.time == self._last_time or (self._mode == TimePlotMode.ERROR and min(values) <= 0.0):
             return
@@ -338,7 +338,7 @@ class TimePlotPanel(QWidget):
         """Przelicza zmiany sceny wykresu od razu, żeby wykres malował się w tej samej rundzie co reszta okna."""
         _apply_scene_changes(self._plot)
 
-    def _resolve_values(self, frame: FrameResult) -> tuple[float, ...]:
+    def _plotted_values(self, frame: FrameResult) -> tuple[float, ...]:
         """Wartości klatki dla bieżącego trybu: błąd max i RMS albo temperatury w punktach kontrolnych.
 
         Klatka bez błędu w trybie błędu oznacza złamany kontrakt (wykres nie został przestawiony po zmianie scenariusza).
@@ -432,7 +432,7 @@ class PowerBalancePanel(QWidget):
         """
         if not self._si_scenario:
             return
-        balance = resolve_power_balance(frame)
+        balance = power_balance(frame)
         if balance is None:
             return
         self._buffer.append(balance.time, balance.values())
