@@ -268,16 +268,16 @@ Pull request scala się, gdy obaj autorzy go przeczytali. Przy każdym pliku czy
 
 ## Status wdrożenia
 
-| Etap           | Stan           |
-| -------------- | -------------- |
-| Przygotowanie  | nie zaczęte    |
-| 1 pliki        | nie zaczęte    |
-| 2 ustawienia   | nie zaczęte    |
-| 3 solver       | nie zaczęte    |
-| 4 opisy        | nie zaczęte    |
-| 5 dokumenty    | nie zaczęte    |
-| 6 filmy        | nie zaczęte    |
-| 7 prezentacja  | nie zaczęte    |
+| Etap           | Stan                                                                             |
+| -------------- | -------------------------------------------------------------------------------- |
+| Przygotowanie  | wzorzec, dane filmów i FPS z `main` zapisane 2026-12-19                          |
+| 1 pliki        | zrobione 2026-12-19, wszystkie porównania bez różnic, czeka na przeczytanie      |
+| 2 ustawienia   | nie zaczęte                                                                      |
+| 3 solver       | nie zaczęte                                                                      |
+| 4 opisy        | nie zaczęte                                                                      |
+| 5 dokumenty    | nie zaczęte                                                                      |
+| 6 filmy        | nie zaczęte                                                                      |
+| 7 prezentacja  | nie zaczęte                                                                      |
 
 ## Definition of Done
 
