@@ -20,8 +20,8 @@ from heat2d.model import (
     SourceSettings,
 )
 from heat2d.physics import (
+    ACADEMIC_COEFFICIENTS,
     PlateCoefficients,
-    academic_coefficients,
     error_norms,
     exact_academic_field,
     fit_source_to_plate,
@@ -332,7 +332,7 @@ class SimulationSession:
         """Składa współczynniki równania dla bieżącego scenariusza."""
         plate = self.settings.plate
         if plate is None:
-            return academic_coefficients()
+            return ACADEMIC_COEFFICIENTS
         return plate_coefficients(self._config.materials[plate.material_key], plate)
 
     def _rebuild_solver(self) -> None:

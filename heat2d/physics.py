@@ -28,22 +28,23 @@ class PlateCoefficients:
 def plate_coefficients(material: Material, plate: PlateSettings) -> PlateCoefficients:
     """Składa współczynniki równania węzłowego cienkiej płytki z materiału i ustawień płytki."""
     return PlateCoefficients(
-        heat_capacity=material.density.value * material.specific_heat.value * plate.thickness_m,
-        conductance=material.conductivity.value * plate.thickness_m,
+        heat_capacity=material.density * material.specific_heat * plate.thickness_m,
+        conductance=material.conductivity * plate.thickness_m,
         surface_loss=2.0 * plate.heat_transfer_w_m2k,
         edge_loss=plate.heat_transfer_w_m2k * plate.thickness_m,
         ambient_c=plate.ambient_temperature_c,
     )
 
 
-def academic_coefficients() -> PlateCoefficients:
-    """Zwraca współczynniki bezwymiarowego scenariusza akademickiego: `u_t = u_xx + u_yy` bez ujścia ciepła."""
-    return PlateCoefficients(heat_capacity=1.0, conductance=1.0, surface_loss=0.0, edge_loss=0.0, ambient_c=0.0)
+ACADEMIC_COEFFICIENTS = PlateCoefficients(
+    heat_capacity=1.0, conductance=1.0, surface_loss=0.0, edge_loss=0.0, ambient_c=0.0
+)
+"""Bezwymiarowy scenariusz akademicki: `u_t = u_xx + u_yy` bez ujścia ciepła."""
 
 
 def max_heat_transfer(material: Material, thickness_m: float) -> float:
     """Zwraca największe `h`, przy którym model cienkiej płytki jest ważny: góra suwaka albo granica Biota."""
-    biot_limit = BIOT_LIMIT * material.conductivity_through.value / thickness_m
+    biot_limit = BIOT_LIMIT * material.conductivity_through / thickness_m
     return min(SLIDERS[SettingKey.HEAT_TRANSFER].high, biot_limit)
 
 
@@ -112,12 +113,6 @@ def surface_and_edge_loss_w(field: np.ndarray, grid: Grid, coefficients: PlateCo
     return surface, edges
 
 
-def heat_loss_w(field: np.ndarray, grid: Grid, coefficients: PlateCoefficients) -> float:
-    """Zwraca moc oddawaną do otoczenia przez obie powierzchnie i krawędzie płytki razem, w W."""
-    surface, edges = surface_and_edge_loss_w(field, grid, coefficients)
-    return surface + edges
-
-
 def power_balance(frame: FrameResult) -> PowerBalance | None:
     """Zwraca moce średnie klatki: ciepło jej kroków podzielone przez ich czas `steps * dt`.
 
@@ -142,4 +137,4 @@ def power_balance(frame: FrameResult) -> PowerBalance | None:
 
 def is_over_limit(max_temperature_c: float, material: Material) -> bool:
     """Sprawdza, czy najwyższa temperatura płytki przekracza temperaturę graniczną materiału."""
-    return max_temperature_c > material.temperature_limit_c.value
+    return max_temperature_c > material.temperature_limit_c

@@ -9,11 +9,11 @@ import pytest
 from heat2d.grid import build_grid
 from heat2d.model import ColorRange, FrameResult, PlateSettings, SimulationConfig, SourceSettings
 from heat2d.physics import (
-    academic_coefficients,
+    ACADEMIC_COEFFICIENTS,
+    PlateCoefficients,
     error_norms,
     exact_academic_field,
     fit_source_to_plate,
-    heat_loss_w,
     is_over_limit,
     max_heat_transfer,
     plate_coefficients,
@@ -64,14 +64,7 @@ def test_plate_and_academic_coefficients(simulation_config: SimulationConfig) ->
     assert coefficients.surface_loss == pytest.approx(20.0)
     assert coefficients.edge_loss == pytest.approx(10.0 * 0.002)
     assert coefficients.ambient_c == 20.0
-    academic = academic_coefficients()
-    assert (
-        academic.heat_capacity,
-        academic.conductance,
-        academic.surface_loss,
-        academic.edge_loss,
-        academic.ambient_c,
-    ) == (1.0, 1.0, 0.0, 0.0, 0.0)
+    assert PlateCoefficients(1.0, 1.0, 0.0, 0.0, 0.0) == ACADEMIC_COEFFICIENTS
 
 
 def test_heat_transfer_max_is_fixed_for_metals_and_biot_for_fr4(simulation_config: SimulationConfig) -> None:
@@ -125,19 +118,18 @@ def test_energy_and_heat_loss(simulation_config: SimulationConfig) -> None:
     field = np.full(grid.shape, 30.0)
     assert plate_energy_j(field, grid, coefficients) == pytest.approx(coefficients.heat_capacity * 0.008 * 30.0)
     expected_loss = 2 * 10.0 * 0.008 * 10.0 + 10.0 * 0.002 * 0.36 * 10.0
-    assert heat_loss_w(field, grid, coefficients) == pytest.approx(expected_loss)
-    assert heat_loss_w(np.full(grid.shape, 20.0), grid, coefficients) == pytest.approx(0.0)
+    assert sum(surface_and_edge_loss_w(field, grid, coefficients)) == pytest.approx(expected_loss)
+    assert sum(surface_and_edge_loss_w(np.full(grid.shape, 20.0), grid, coefficients)) == pytest.approx(0.0)
 
 
 def test_heat_loss_split_separates_surfaces_and_edges(simulation_config: SimulationConfig) -> None:
-    """Pole jednorodne 10 K nad otoczeniem oddaje `2h * A * 10` przez powierzchnie i `h d * L * 10` przez krawędzie, razem tyle co suma."""
+    """Pole jednorodne 10 K nad otoczeniem oddaje `2h * A * 10` przez powierzchnie i `h d * L * 10` przez krawędzie."""
     coefficients = plate_coefficients(simulation_config.materials["aluminum"], _PLATE)
     grid = build_grid(_PLATE.width_m, _PLATE.height_m, 21, False)
     field = np.full(grid.shape, 30.0)
     surface, edges = surface_and_edge_loss_w(field, grid, coefficients)
     assert surface == pytest.approx(2 * 10.0 * 0.008 * 10.0)
     assert edges == pytest.approx(10.0 * 0.002 * 0.36 * 10.0)
-    assert surface + edges == pytest.approx(heat_loss_w(field, grid, coefficients), rel=1e-15)
 
 
 def test_power_balance_divides_frame_heat_by_duration() -> None:

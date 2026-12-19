@@ -298,7 +298,7 @@ class MainWindow(QMainWindow):
         self._fps_label.setText(f"FPS: {len(self._frame_times) / _FPS_WINDOW_S:.0f}")
         self._warning_label.setVisible(frame.over_limit)
         if frame.over_limit and material is not None:
-            limit = material.temperature_limit_c.value
+            limit = material.temperature_limit_c
             self._warning_label.setText(
                 f"UWAGA: T max powyżej temperatury granicznej ({material.limit_kind.value} {limit:.0f} C, {material.name})"
             )

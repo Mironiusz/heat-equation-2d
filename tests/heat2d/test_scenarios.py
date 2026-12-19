@@ -9,12 +9,12 @@ import pytest
 from heat2d.grid import build_grid
 from heat2d.model import ErrorNorms, FrameResult, HeaterInput, PowerBalance, SimulationConfig
 from heat2d.physics import (
-    academic_coefficients,
+    ACADEMIC_COEFFICIENTS,
     error_norms,
     exact_academic_field,
-    heat_loss_w,
     plate_coefficients,
     power_balance,
+    surface_and_edge_loss_w,
 )
 from heat2d.settings import ScenarioKind, SettingKey, SourceProfile
 from heat2d.simulation import SimulationSession
@@ -37,7 +37,7 @@ def _academic_error(grid_nodes: int) -> ErrorNorms:
     grid = build_grid(1.0, 1.0, grid_nodes, True)
     time_step = grid.spacing_x / 4
     steps = round(_CONVERGENCE_TIME / time_step)
-    solver = CrankNicolsonSolver(grid, academic_coefficients(), time_step)
+    solver = CrankNicolsonSolver(grid, ACADEMIC_COEFFICIENTS, time_step)
     field = np.outer(np.sin(math.pi * grid.x_m), np.sin(math.pi * grid.y_m))
     zero = np.zeros(grid.shape)
     for _ in range(steps):
@@ -129,7 +129,7 @@ def test_element_reaches_power_balance_at_constant_power(simulation_config: Simu
         frame = session.advance_frame(_IDLE_HEATER)
         rate = abs(frame.energy_j - previous_energy) / session.settings.tempo / source.power_w
         previous_energy = frame.energy_j
-    power_lost = heat_loss_w(frame.field, session.grid, plate_coefficients(session.material, plate))
+    power_lost = sum(surface_and_edge_loss_w(frame.field, session.grid, plate_coefficients(session.material, plate)))
     assert abs(power_lost - source.power_w) / source.power_w <= _EQUILIBRIUM_TOLERANCE
 
 

@@ -158,9 +158,6 @@ BALANCE_CURVES_AT_START = frozenset({BalanceCurve.SUPPLIED, BalanceCurve.LOST})
 FRAME_INTERVAL_MS = 16
 """Najkrótszy odstęp między początkami klatek w ms (około 60 FPS), timer typu `Qt.TimerType.PreciseTimer`."""
 
-FRAME_RATE_THRESHOLD = 30.0
-"""Najmniejsza liczba klatek na sekundę, którą musi trzymać siatka równa pełnemu limitowi."""
-
 GRID_NODES_LIMIT_DEFAULT = 200
 """Domyślny limit siatki: najwyżej tyle węzłów na dłuższym boku płytki."""
 

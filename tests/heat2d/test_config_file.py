@@ -29,24 +29,12 @@ def _load_error(tmp_path: Path, text: str) -> SimulationConfigError:
     return caught.value
 
 
-def test_real_config_has_five_sourced_materials_and_four_scenarios(simulation_config: SimulationConfig) -> None:
-    """Prawdziwy plik ma pięć materiałów, każdą wartość ze źródłem, i cztery scenariusze."""
+def test_real_config_has_five_materials_and_four_scenarios(simulation_config: SimulationConfig) -> None:
+    """Prawdziwy plik ma pięć materiałów i cztery scenariusze."""
     assert set(simulation_config.materials) == {"carbon_steel", "stainless_304", "aluminum", "copper", "fr4"}
-    for material in simulation_config.materials.values():
-        for sourced in (
-            material.density,
-            material.specific_heat,
-            material.conductivity,
-            material.conductivity_through,
-            material.temperature_limit_c,
-        ):
-            assert sourced.source.strip()
     assert set(simulation_config.scenarios) == set(ScenarioKind)
     assert simulation_config.materials["fr4"].limit_kind == LimitKind.GLASS_TRANSITION
-    assert (
-        simulation_config.materials["fr4"].conductivity_through.value
-        < simulation_config.materials["fr4"].conductivity.value
-    )
+    assert simulation_config.materials["fr4"].conductivity_through < simulation_config.materials["fr4"].conductivity
 
 
 def test_real_config_converts_units_to_si(simulation_config: SimulationConfig) -> None:

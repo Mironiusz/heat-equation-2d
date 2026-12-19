@@ -7,7 +7,7 @@ import scipy.sparse.linalg
 
 from heat2d.grid import Grid, build_grid
 from heat2d.model import PlateSettings, SimulationConfig
-from heat2d.physics import PlateCoefficients, academic_coefficients, plate_coefficients
+from heat2d.physics import ACADEMIC_COEFFICIENTS, PlateCoefficients, plate_coefficients
 from heat2d.solver import CrankNicolsonSolver, operator_1d
 
 _TOLERANCE = 1e-10
@@ -72,7 +72,7 @@ def test_robin_step_matches_sparse_lu_on_rectangular_plate(simulation_config: Si
 def test_dirichlet_step_matches_sparse_lu_and_keeps_boundary_zero() -> None:
     """Krok akademicki z Dirichletem zgadza się z splu do 1e-10, a brzeg zostaje równy 0."""
     grid = build_grid(1.0, 1.0, 33, True)
-    coefficients = academic_coefficients()
+    coefficients = ACADEMIC_COEFFICIENTS
     field = np.zeros(grid.shape)
     field[1:-1, 1:-1] = np.random.default_rng(3).random((31, 31))
     zero_power = np.zeros(grid.shape)

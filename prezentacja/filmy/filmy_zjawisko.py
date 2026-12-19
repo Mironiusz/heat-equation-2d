@@ -260,7 +260,7 @@ def _resolve_diffusivity_mm2_s(session: SimulationSession) -> float:
     material = session.material
     if material is None:
         raise ValueError("Scenariusz akademicki nie ma materiału, więc nie ma też dyfuzyjności")
-    return material.conductivity.value / (material.density.value * material.specific_heat.value) * 1e6
+    return material.conductivity / (material.density * material.specific_heat) * 1e6
 
 
 def _resolve_temperature(session: SimulationSession, field: np.ndarray, point: tuple[float, float]) -> float:

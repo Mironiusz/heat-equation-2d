@@ -17,7 +17,6 @@ from heat2d.model import (
     PlateSettings,
     ScenarioSettings,
     SimulationConfig,
-    SourcedValue,
     SourceSettings,
 )
 from heat2d.physics import fit_source_to_plate, max_heat_transfer
@@ -164,15 +163,16 @@ def _read_choice[E: StrEnum](table: Mapping[str, object], key: str, prefix: str,
     return choices(value)
 
 
-def _read_sourced(table: Mapping[str, object], key: str, prefix: str, minimum: float) -> SourcedValue:
-    """Zwraca wartość materiałową `{ value, source }`: liczbę większą od `minimum` i niepuste źródło."""
+def _read_sourced(table: Mapping[str, object], key: str, prefix: str, minimum: float) -> float:
+    """Zwraca liczbę z wpisu `{ value, source }`, większą od `minimum`. Źródło musi być podane, ale zostaje w pliku."""
     path = _join(prefix, key)
     entry = _require_table(table, key, prefix)
     _require_exact_keys(entry, path, _SOURCED_KEYS)
     value = _read_number(entry, "value", path)
     if value <= minimum:
         raise SimulationConfigError(_join(path, "value"), entry["value"], f"liczba większa od {minimum:g}")
-    return SourcedValue(value=value, source=_read_text(entry, "source", path))
+    _read_text(entry, "source", path)
+    return value
 
 
 def _read_materials(table: Mapping[str, object]) -> dict[str, Material]:
@@ -225,7 +225,6 @@ def _read_academic(table: Mapping[str, object]) -> ScenarioSettings:
     kind = ScenarioKind.ACADEMIC
     _require_exact_keys(table, prefix, _ACADEMIC_KEYS)
     return ScenarioSettings(
-        kind=kind,
         grid_nodes=_read_grid_nodes(table, prefix, kind),
         time_step=_read_in_range(table, "time_step", prefix, slider_range(SettingKey.TIME_STEP, kind), NO_UNIT),
         tempo=_read_in_range(table, "tempo", prefix, slider_range(SettingKey.TEMPO, kind), NO_UNIT),
@@ -243,7 +242,6 @@ def _read_si_scenario(
     _require_exact_keys(table, prefix, _PLATE_KEYS | _SOURCE_KEYS if has_source else _PLATE_KEYS)
     plate = _read_plate(table, prefix, materials)
     return ScenarioSettings(
-        kind=kind,
         grid_nodes=_read_grid_nodes(table, prefix, kind),
         **_read_sliders(table, prefix, "scenario", SettingKey.GRID_NODES),
         plate=plate,

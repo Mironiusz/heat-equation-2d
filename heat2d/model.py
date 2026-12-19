@@ -21,16 +21,8 @@ class LimitKind(StrEnum):
 
 
 @dataclass(frozen=True)
-class SourcedValue:
-    """Wartość stałej materiałowej razem ze źródłem, z którego pochodzi."""
-
-    value: float
-    source: str
-
-
-@dataclass(frozen=True)
 class Material:
-    """Materiał płytki: stałe fizyczne i temperatura graniczna, każda ze źródłem.
+    """Materiał płytki: stałe fizyczne i temperatura graniczna.
 
     `conductivity` to przewodność w płaszczyźnie płytki, a `conductivity_through` w poprzek płytki,
     używana tylko do liczby Biota.
@@ -39,11 +31,11 @@ class Material:
     key: str
     name: str
     limit_kind: LimitKind
-    density: SourcedValue
-    specific_heat: SourcedValue
-    conductivity: SourcedValue
-    conductivity_through: SourcedValue
-    temperature_limit_c: SourcedValue
+    density: float
+    specific_heat: float
+    conductivity: float
+    conductivity_through: float
+    temperature_limit_c: float
 
 
 @dataclass(frozen=True)
@@ -79,7 +71,6 @@ class ScenarioSettings:
     `plate` jest `None` tylko w scenariuszu akademickim, a `source` jest ustawione tylko w elemencie z grzaniem.
     """
 
-    kind: ScenarioKind
     grid_nodes: int
     time_step: float
     tempo: float
