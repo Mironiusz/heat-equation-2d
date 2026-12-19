@@ -1,7 +1,5 @@
 # Równanie ciepła 2D
 
-Stan dokumentu: 2026-12-15
-
 Interaktywna aplikacja okienkowa, która rozwiązuje nieustalone równanie ciepła w płaskiej płytce metodą Cranka-Nicolsona i pokazuje wynik na żywo w czterech panelach: mapie ciepła, powierzchni 3D, wykresie w czasie i bilansie mocy. Każdą opcję da się zmienić w trakcie animacji, a płytkę można grzać myszą jak palnikiem.
 
 ## Wymagania
@@ -71,6 +69,32 @@ make check
 
 `make format` poprawia formatowanie Pythona i markdownu.
 
+## Budowa programu
+
+Kod aplikacji jest w katalogu `heat2d/`. Plik korzysta tylko z tych, które są w tabeli nad nim.
+
+| Plik                         | Co w nim jest                                                                               |
+| ---------------------------- | ------------------------------------------------------------------------------------------- |
+| `settings.py`                | Stałe i tabela `SLIDERS`, w której każdy suwak ma jeden wiersz.                             |
+| `model.py`                   | Rekordy z ustawieniami, materiałami i wynikiem klatki.                                      |
+| `grid.py`                    | Siatka węzłów, rozkład mocy źródła i nagrzewnicy, pole startowe i punkty kontrolne.         |
+| `physics.py`                 | Współczynniki równania, granica Biota, energia, straty, bilans mocy i rozwiązanie dokładne. |
+| `config_file.py`             | Odczyt i sprawdzenie `config/simulation.toml`.                                              |
+| `solver.py`                  | Krok czasu metodą Cranka-Nicolsona.                                                         |
+| `simulation.py`              | Stan symulacji (`SimulationSession`): stosuje zmiany ustawień i liczy klatki.               |
+| `gui/export.py`              | Zapis okna do PNG.                                                                          |
+| `gui/panels.py`              | Mapa ciepła, powierzchnia 3D, wykres w czasie i bilans mocy.                                |
+| `gui/controls.py`            | Panel sterowania z suwakami.                                                                |
+| `gui/window.py`              | Okno, timer klatek i pasek stanu.                                                           |
+| `__init__.py`, `__main__.py` | Start programu przez `python -m heat2d`. Plik `gui/__init__.py` jest pusty.                 |
+
+Cztery decyzje, których nie widać od razu w kodzie:
+
+- **Obliczenia idą w wątku okna.** Przy dużej siatce albo dużym tempie spada przez to liczba klatek na sekundę, ale żaden krok czasu nie jest pomijany.
+- **Timer klatek jest jednorazowy.** Następną klatkę umawia koniec poprzedniej. Cykliczny timer przy klatkach dłuższych niż 16 ms ciągle zgłaszał nową klatkę i na Windowsie okno przestawało reagować na mysz i klawiaturę.
+- **Okno maluje się raz na klatkę.** W trakcie klatki panele się nie odświeżają, a na końcu malują się razem. Bez tego na Waylandzie okno malowało się pięć razy na klatkę. Pomiary są w [POMIARY.md](plans/bilans-mocy-na-zywo/attachments/POMIARY.md).
+- **Układ równań rozwiązuje szybka diagonalizacja.** Płytka jest prostokątem z jednego materiału, więc zamiast dużego układu wystarczą dwa małe problemy własne po zmianie ustawień i cztery mnożenia macierzy w każdym kroku. Moc nagrzewnicy jest tylko po prawej stronie układu, więc ruch myszy nie wymaga nowych przygotowań.
+
 ## Styl kodu
 
 - Opis piszemy tylko wtedy, gdy mówi coś, czego nie widać w kodzie: powód, wzór, jednostkę albo pułapkę. Opis funkcji i klasy to docstring, wszystko inne to komentarz `#`.
@@ -94,6 +118,5 @@ Katalog `prezentacja/` to osobny silnik slajdów w stylu filmów 3Blue1Brown, z 
 
 ## Dokumentacja
 
-- [heat2d/MODULE.md](heat2d/MODULE.md) - konstrukcja modułu: pliki, publiczny interfejs, rekordy, decyzje architektoniczne.
-- [heat2d/MODULE_ALGORITHM.md](heat2d/MODULE_ALGORITHM.md) - model fizyczny, wyprowadzenie, dyskretyzacja, stabilność i przebieg klatki.
-- [JAK_DZIALA_SYMULACJA.md](JAK_DZIALA_SYMULACJA.md) - objaśnienie po ludzku: fizyka, opcje, czytanie wykresów i metoda numeryczna, ze zrzutami z aplikacji.
+- [JAK_DZIALA_SYMULACJA.md](JAK_DZIALA_SYMULACJA.md) - fizyka, opcje, czytanie wykresów i metoda numeryczna, ze zrzutami z aplikacji.
+- [heat2d/MODULE_ALGORITHM.md](heat2d/MODULE_ALGORITHM.md) - wyprowadzenie modelu, dyskretyzacja i stabilność.
