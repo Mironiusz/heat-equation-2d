@@ -1,11 +1,11 @@
 # Treść prezentacji
 
-Ten plik jest źródłem prawdy o treści. Zmiany robimy tutaj, a agent przenosi je do slajdów w `src/slides/`.
+Tu jest cała treść prezentacji. Zmiany robimy najpierw tutaj, a potem przenosimy je do slajdów w `src/slides/`.
 
 - Nagłówek slajdu to numer, tytuł widoczny na slajdzie i czas.
 - Nad linią `---` jest tekst do powiedzenia, pod nią to, co widać na slajdzie.
-- `[klik]` w tekście to jedno kliknięcie pilota. Opis dla HTML mówi po kolei, co się wtedy dzieje.
-- `id` zostaje bez zmian także po zmianie kolejności albo tytułu, bo po nim agent znajduje slajd.
+- `[klik]` w tekście to jedno kliknięcie pilota. Co się wtedy dzieje, mówi po kolei sekcja "Animacja".
+- `id` zostaje bez zmian także po zmianie kolejności albo tytułu, bo po nim `npm run snapshots` znajduje slajd.
 - Czas liczymy jako 100 słów na minutę, razem z klikaniem.
 
 ## Część 1: Zjawisko (Rafał)
@@ -26,7 +26,7 @@ Równanie ciepła w 2D
 
 Rafał Mironko, Jakub Mieczkowski
 
-#### Opis dla HTML
+#### Animacja
 
 Film na cały slajd: palnik wypisuje na blasze symbol laplasjanu, a napis powoli się rozpływa. Film leci w pętli, tytuł i autorzy dopisują się pod spodem.
 
@@ -49,7 +49,7 @@ Film na cały slajd: palnik wypisuje na blasze symbol laplasjanu, a napis powoli
 
 Wysokość to temperatura
 
-#### Opis dla HTML
+#### Animacja
 
 Nagranie z aplikacji: tylko mapa ciepła i powierzchnia 3D, obok siebie.
 
@@ -88,7 +88,7 @@ $$
 - u: temperatura
 - k: przewodność materiału
 
-#### Opis dla HTML
+#### Animacja
 
 - Wejście: pręt pokolorowany temperaturą, nad nim wykres temperatury
 - Klik 1: pisze się wzór, na wykresie pojawia się styczna, a pod nią strzałka strumienia
@@ -137,7 +137,7 @@ $$
 \frac{\partial u}{\partial t} = \alpha \, \frac{\partial^2 u}{\partial x^2}
 $$
 
-#### Opis dla HTML
+#### Animacja
 
 - Wejście: trzy słupki obok siebie, wysokość to temperatura
 - Klik 1: między sąsiadami pojawia się linia średniej, środkowy punkt jedzie w dół, w jej stronę
@@ -171,7 +171,7 @@ $$
 \frac{\partial u}{\partial t} = \alpha \, \nabla^2 u
 $$
 
-#### Opis dla HTML
+#### Animacja
 
 - Wejście: siatka punktów widziana z góry, podświetlony punkt i jego lewy i prawy sąsiad, obok równanie w jednym wymiarze
 - Klik 1: podświetlają się sąsiedzi z góry i z dołu, w równaniu dochodzi druga pochodna po y
@@ -202,7 +202,7 @@ u += r * (lewy + prawy + gora + dol - 4 * u)
 
 Zdjęcie: jasność piksela. Płytka: temperatura
 
-#### Opis dla HTML
+#### Animacja
 
 - Wejście: linijka kodu, obok ostre zdjęcie w odcieniach szarości
 - Klik 1: zdjęcie zmienia kolory na skalę temperatury, pętla rusza i obraz lekko się rozmywa
@@ -233,7 +233,7 @@ Zdjęcie: jasność piksela. Płytka: temperatura
 | 5 cm                          | 38 s          |
 | 10 cm                         | 149 s         |
 
-#### Opis dla HTML
+#### Animacja
 
 Nagranie z aplikacji: mapa ciepła i wykres w czasie z punktami na środku i na prawej krawędzi. Stal węglowa, 10 x 10 cm.
 
@@ -268,7 +268,7 @@ Nagranie z aplikacji: mapa ciepła i wykres w czasie z punktami na środku i na 
 | Najwyższa temperatura po 8 s | 41 °C | 58 °C           | 110 °C      |
 | Dyfuzyjność alfa w mm^2/s    | 117   | 4,0             | 0,44        |
 
-#### Opis dla HTML
+#### Animacja
 
 Trzy nagrania mapy ciepła z aplikacji obok siebie, z tą samą skalą kolorów. Płytki 10 x 10 cm, 2 mm, palnik 80 W.
 
@@ -306,7 +306,7 @@ $$
 - Oddawanie ciepła powietrzu
 - Moc palnika
 
-#### Opis dla HTML
+#### Animacja
 
 - Wejście: przekrój płytki z boku, strzałki przewodzenia w środku, lewa strona równania i pierwszy człon po prawej z podpisem
 - Klik 1: strzałki z góry i z dołu płytki, dopisuje się człon oddawania ciepła z podpisem
@@ -338,7 +338,7 @@ Po 15 minutach bez wentylatora:
 - Oddaje: 29,7 W
 - Temperatura: 176 °C
 
-#### Opis dla HTML
+#### Animacja
 
 Nagranie z aplikacji: mapa ciepła i bilans mocy. Scenariusz "Element z grzaniem", stała moc 30 W, źródło 3 x 3 cm, h = 10.
 
@@ -368,7 +368,7 @@ Nagranie z aplikacji: mapa ciepła i bilans mocy. Scenariusz "Element z grzaniem
 - Python, NumPy i SciPy
 - Okno: PySide6 i pyqtgraph
 
-#### Opis dla HTML
+#### Animacja
 
 Nagranie całego okna aplikacji na większości slajdu, technologie małym napisem.
 
@@ -401,7 +401,7 @@ Nagranie całego okna aplikacji na większości slajdu, technologie małym napis
 | 1 minuta                      | 74 °C       |
 | 5 minut                       | 56 °C       |
 
-#### Opis dla HTML
+#### Animacja
 
 Nagranie całego okna aplikacji, dalszy ciąg nagrania ze slajdu `bilans`.
 
@@ -435,7 +435,7 @@ Nagranie całego okna aplikacji, dalszy ciąg nagrania ze slajdu `bilans`.
 | Kreska po 3 s  | 37 °C           | 24 °C |
 | Kreska po 10 s | 30 °C           | 22 °C |
 
-#### Opis dla HTML
+#### Animacja
 
 Dwa nagrania mapy ciepła z aplikacji obok siebie. Płytki 1 mm, palnik 120 W, promień 6 mm.
 
@@ -469,7 +469,7 @@ Dwa nagrania mapy ciepła z aplikacji obok siebie. Płytki 1 mm, palnik 120 W, p
 - Powierzchnia Słońca: 5 500 °C
 - Nasz rekord po 1 s: ponad 60 000 °C
 
-#### Opis dla HTML
+#### Animacja
 
 Nagranie całego okna aplikacji.
 
@@ -504,7 +504,7 @@ Nagranie całego okna aplikacji.
 - Metoda Cranka-Nicolsona: stabilna przy każdym kroku
 - Siatka 700 x 700: około 4 ms na krok
 
-#### Opis dla HTML
+#### Animacja
 
 - Wejście: linijka kodu ze slajdu `rozmycie`, pod nią dwie takie same płytki z gorącym kwadratem
 - Klik 1: obie ruszają, prawa spokojnie się rozpływa, lewa zamienia się w szachownicę i wybucha
@@ -524,6 +524,6 @@ Nagranie całego okna aplikacji.
 
 Każdy punkt dąży do średniej swoich sąsiadów i można to wyliczyć.
 
-#### Opis dla HTML
+#### Animacja
 
 Film z pierwszego slajdu w tle, przyciemniony, na nim oba napisy. Slajd zostaje na ekranie na czas pytań.

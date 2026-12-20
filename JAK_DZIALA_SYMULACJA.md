@@ -1,6 +1,6 @@
 # Jak działa symulacja
 
-Ten dokument tłumaczy, co dzieje się w aplikacji: skąd się bierze fizyka, co robi każdy suwak, jak czytać wykresy i jak komputer to wszystko liczy. Każdy wzór jest objaśniony, ale bez wyprowadzenia. Wyprowadzenia, dyskretyzacja i warunki stabilności są w [heat2d/MODULE_ALGORITHM.md](heat2d/MODULE_ALGORITHM.md), a instalacja i uruchomienie w [README.md](README.md).
+Ten dokument tłumaczy, co dzieje się w aplikacji: skąd się bierze fizyka, co robi każdy suwak, jak czytać wykresy i jak komputer to wszystko liczy. Każdy wzór jest objaśniony, ale bez wyprowadzenia. Wyprowadzenia, dyskretyzacja i warunki stabilności są w [heat2d/MODEL_I_METODA.md](heat2d/MODEL_I_METODA.md), a instalacja i uruchomienie w [README.md](README.md).
 
 Wszystkie zrzuty pochodzą z aplikacji (przycisk "Zapisz widok do PNG") i leżą w katalogu `img/`.
 
@@ -95,7 +95,7 @@ $$
 - $\frac{2 h}{d} (u - T_{ot})$ to ciepło oddawane przez dwie powierzchnie (stąd 2), rozłożone na grubość $d$,
 - $q$ to moc źródła elementu na metr sześcienny (W/m^3), a $q_n$ to moc nagrzewnicy.
 
-Na krawędziach płytka oddaje ciepło tak samo, z tym samym $h$. Szczegóły wyprowadzenia są w [heat2d/MODULE_ALGORITHM.md](heat2d/MODULE_ALGORITHM.md), sekcja "Wyprowadzenie modelu".
+Na krawędziach płytka oddaje ciepło tak samo, z tym samym $h$. Szczegóły wyprowadzenia są w [heat2d/MODEL_I_METODA.md](heat2d/MODEL_I_METODA.md), sekcja "Wyprowadzenie modelu".
 
 Z członu stygnięcia wychodzi stała czasowa, czyli czas, po którym nadwyżka temperatury nad otoczeniem spada do około 37%:
 
@@ -383,7 +383,7 @@ $$
 
 Temperatury z końca kroku są po obu stronach, więc w każdym kroku trzeba rozwiązać duży układ równań (tyle niewiadomych, ile węzłów). W zamian metoda jest stabilna przy każdym kroku czasu i ma drugi rząd dokładności: dwa razy mniejszy krok daje mniej więcej cztery razy mniejszy błąd.
 
-Stabilność nie gwarantuje jednak dobrego obrazu. Przy kroku dużym w porównaniu z czasem przepływu ciepła przez jedno oczko siatki, czyli gdy $\alpha \Delta t / \Delta x^2$ jest dużo większe od 1 ($\alpha$ to dyfuzyjność, $\Delta t$ krok czasu, $\Delta x$ rozmiar oczka), najdrobniejsze wzory na siatce zamiast znikać migają z kroku na krok ze zmianą znaku. Przy gwałtownym włączeniu źródła albo nagrzewnicy może to dać niefizyczną szachownicę wokół krawędzi grzanego obszaru. Wtedy trzeba zmniejszyć krok czasu. Gaussowski kształt nagrzewnicy też pomaga, bo nie ma ostrych krawędzi. Liczby i warunki są w [heat2d/MODULE_ALGORITHM.md](heat2d/MODULE_ALGORITHM.md), sekcja "Dyskretyzacja i stabilność".
+Stabilność nie gwarantuje jednak dobrego obrazu. Przy kroku dużym w porównaniu z czasem przepływu ciepła przez jedno oczko siatki, czyli gdy $\alpha \Delta t / \Delta x^2$ jest dużo większe od 1 ($\alpha$ to dyfuzyjność, $\Delta t$ krok czasu, $\Delta x$ rozmiar oczka), najdrobniejsze wzory na siatce zamiast znikać migają z kroku na krok ze zmianą znaku. Przy gwałtownym włączeniu źródła albo nagrzewnicy może to dać niefizyczną szachownicę wokół krawędzi grzanego obszaru. Wtedy trzeba zmniejszyć krok czasu. Gaussowski kształt nagrzewnicy też pomaga, bo nie ma ostrych krawędzi. Liczby i warunki są w [heat2d/MODEL_I_METODA.md](heat2d/MODEL_I_METODA.md), sekcja "Dyskretyzacja i stabilność".
 
 Żeby ten układ rozwiązać w czasie jednej klatki, aplikacja korzysta z tego, że płytka jest prostokątem z jednego materiału. Rozkłada temperaturę na "drgania własne" płytki, trochę jak dźwięk na częstotliwości. W tym rozkładzie każde drganie gaśnie niezależnie od innych, więc zamiast ogromnego układu równań wystarczy kilka mnożeń macierzy. Przygotowanie rozkładu trwa dłużej, więc robi się je tylko po zmianie siatki, materiału, $h$, grubości, temperatury otoczenia albo kroku czasu. Moc nagrzewnicy nie wymaga przygotowania od nowa, dlatego palnik może jeździć za myszą bez przycinania animacji.
 

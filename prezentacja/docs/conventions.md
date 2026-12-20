@@ -17,7 +17,7 @@ Części wspólne dla kilku slajdów są w `src/slides/wspolne.js`: miejsce film
 
 ## Nowy slajd
 
-1. Wpis w `TRESC.md`: tytuł, czas, `id` i tekst do powiedzenia. To jest źródło treści, a slajd musi się z nim zgadzać co do słowa (D-010).
+1. Wpis w `TRESC.md`: tytuł, czas, `id` i tekst do powiedzenia. To jest źródło treści, a slajd musi się z nim zgadzać co do słowa.
 2. Plik w `src/slides/`, który eksportuje obiekt slajdu.
 3. Import i miejsce w kolejności w `src/slides/index.js`.
 4. Czas w sekundach w `src/slides/timing.js`, pod `id` slajdu.
@@ -69,7 +69,7 @@ Prawy dolny róg należy do numeru slajdu. Najmniejszy napis ma 30 px.
 
 ## Rysunki na canvasie (`lib/canvas.js`)
 
-`paintLayer(section, (ctx, seconds) => ...)` woła funkcję rysującą w każdej klatce, gdy slajd jest na ekranie. Obowiązuje jedna zasada: oś czasu zmienia tylko liczby w obiekcie `state`, a funkcja rysująca tylko je czyta. Dzięki temu krok wstecz, skok do slajdu, zrzuty i PDF działają same. `seconds` służy wyłącznie do ruchu bez znaczenia dla treści, np. kołysania kamery.
+`paintLayer(section, (ctx, seconds) => ...)` woła funkcję rysującą w każdej klatce, gdy slajd jest na ekranie. Obowiązuje jedna zasada: oś czasu zmienia tylko liczby w obiekcie `state`, a funkcja rysująca tylko je czyta. Dzięki temu krok wstecz, skok do slajdu, zrzuty i PDF działają same. `seconds` służy wyłącznie do ruchu bez znaczenia dla treści, np. pulsowania strzałek.
 
 Gotowe kształty: `strokePath`, `strokeFrame`, `drawDot`, `drawArrow`, `drawGrid`, `drawText`. `strokeFrame` rysuje ramkę filmu albo płytki, bez której zimna płytka zlewa się z tłem. Kolory bierzemy przez `token('--blue')` z `lib/theme.js`, a odstępy w dużych liczbach wstawia `grouped` z `lib/number.js`.
 
@@ -84,7 +84,7 @@ Gotowe kształty: `strokePath`, `strokeFrame`, `drawDot`, `drawArrow`, `drawGrid
 
 ## Filmy
 
-`film(source, { x, y, w, h, fromStep, loop, still })` wstawia film bez dźwięku. Film rusza w kroku `fromStep` (0 to wejście na slajd) i po końcu zostaje na ostatniej klatce. Przed swoim krokiem stoi na pierwszej klatce, a po nim, po kroku wstecz i po skoku od razu na ostatniej (D-009). Film z `loop: true` gra od swojego kroku bez przerwy i tylko on potrzebuje `still`, czyli sekundy, na której stoi na zrzutach i w PDF-ach.
+`film(source, { x, y, w, h, fromStep, loop, still })` wstawia film bez dźwięku. Film rusza w kroku `fromStep` (0 to wejście na slajd) i po końcu zostaje na ostatniej klatce. Przed swoim krokiem stoi na pierwszej klatce, a po nim, po kroku wstecz i po skoku od razu na ostatniej. Film z `loop: true` gra od swojego kroku bez przerwy i tylko on potrzebuje `still`, czyli sekundy, na której stoi na zrzutach i w PDF-ach.
 
 `valueAt(video, data, 'klucz')` daje liczbę dla klatki, którą film właśnie pokazuje. `data` to plik JSON zapisany razem z filmem.
 
