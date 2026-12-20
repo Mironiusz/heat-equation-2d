@@ -6,7 +6,6 @@
 
 :root {
   --bg: #000004;
-  --panel: #14161c;
   --line: #3a3f4b;
 
   --text: #ffffff;
@@ -113,17 +112,6 @@ body {
 .reveal tspan.glyph {
   stroke-width: 1.2px;
   stroke-dasharray: var(--outline);
-}
-
-.reveal .ink.is-bold text {
-  font-weight: 700;
-}
-
-.reveal .trace {
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 4;
-  stroke-dasharray: 1;
 }
 
 /* Kolory znaczeniowe wzorów i napisów */

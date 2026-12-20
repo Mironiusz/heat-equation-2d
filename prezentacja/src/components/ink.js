@@ -21,28 +21,11 @@ export function stage(...parts) {
   return `<svg class="stage" viewBox="0 0 1600 900" aria-hidden="true">${parts.join('')}</svg>`;
 }
 
-/** Odstęp ramki od znaków, które otacza, w rozmiarach fontu wzoru. */
-const FRAME_GAP_EM = 0.14;
-
-/** Ramka wokół znaków wzoru w kolorze `tone`, jako osobny element o nazwie `name`. */
-function frameAround(name, glyphs, tone, toSlide, size) {
-  const boxes = glyphs.filter((g) => g.tone.split(' ').includes(tone)).map((g) => g.box);
-  if (!boxes.length)
-    throw new Error(`We wzorze nie ma fragmentu w klasie ${tone}, więc ramka ${name} nie ma czego otoczyć`);
-  const edge = (pick, i) => pick(...boxes.map((box) => box[i]));
-  const [left, top] = toSlide(edge(Math.min, 0) - FRAME_GAP_EM, edge(Math.max, 3) + FRAME_GAP_EM);
-  const [right, bottom] = toSlide(edge(Math.max, 2) + FRAME_GAP_EM, edge(Math.min, 1) - FRAME_GAP_EM);
-  const place = { x: left, y: top, width: right - left, height: bottom - top, rx: size * 0.12 };
-  const attributes = Object.entries(place).map(([key, value]) => `${key}="${value.toFixed(1)}"`);
-  return `<rect class="trace k-accent" data-ink="${name}" ${attributes.join(' ')} pathLength="1"/>`;
-}
-
 /**
  * Wzór LaTeX o linii bazowej `y`. `anchor` mówi, która część wzoru stoi w `x`. Kolor fragmentu: `\class{k-...}{...}`.
- * Wzory, które mają się w siebie zmieniać, powinny mieć te same klasy na tych samych wielkościach. `frame: 'k-...'`
- * dokłada ramkę wokół fragmentu w tej klasie, o nazwie `<name>-ramka`, do obrysowania przez `trace`.
+ * Wzory, które mają się w siebie zmieniać, powinny mieć te same klasy na tych samych wielkościach.
  */
-export function formula(name, source, { x, y, size = 64, anchor = 'middle', tone = '', frame }) {
+export function formula(name, source, { x, y, size = 64, anchor = 'middle', tone = '' }) {
   const { width, glyphs } = layoutFormula(source);
   const left = x - width * size * SHIFT[anchor];
   const toSlide = (gx, gy) => [left + gx * size, y - gy * size];
@@ -52,7 +35,7 @@ export function formula(name, source, { x, y, size = 64, anchor = 'middle', tone
     const transform = `translate(${px.toFixed(2)} ${py.toFixed(2)}) scale(${scale.toFixed(5)} ${(-scale).toFixed(5)})`;
     return `<path class="glyph ${g.tone}" data-key="${g.tone}|${g.key}" data-dash="1" pathLength="1" d="${g.d}" transform="${transform}"/>`;
   });
-  return `<g class="ink ${tone}" data-ink="${name}">${paths.join('')}</g>${frame ? frameAround(`${name}-ramka`, glyphs, frame, toSlide, size) : ''}`;
+  return `<g class="ink ${tone}" data-ink="${name}">${paths.join('')}</g>`;
 }
 
 /** Rozbija linię napisu na odcinki `{ tone, text }` z polską typografią. Kolorowy odcinek to `{k-heat:tekst}`. */
@@ -161,14 +144,4 @@ export function morph(tl, section, from, to, { at, duration = 1.2 } = {}) {
   }
   for (const rest of [...pool.values()].flat()) move.to(rest, { opacity: 0, duration: duration * 0.35 }, 0);
   return tl.add(move, at);
-}
-
-/** Obrysowuje ramkę wzoru (opcja `frame`) od początku do końca. Do tej chwili ramki nie widać. */
-export function trace(tl, target, { at, duration = 0.9 } = {}) {
-  return tl.fromTo(
-    target,
-    { strokeDashoffset: 1, opacity: 0 },
-    { strokeDashoffset: 0, opacity: 1, duration, ease: 'power2.inOut' },
-    at,
-  );
 }

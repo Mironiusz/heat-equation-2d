@@ -1,5 +1,5 @@
 /**
- * Płytka i pręt w bazie drgań własnych: ten sam pomysł, którym liczy solver heat2d (D-006).
+ * Płytka w bazie drgań własnych: ten sam pomysł, którym liczy solver heat2d (D-006).
  *
  * Na równej siatce z izolowanym brzegiem drgania własne to kosinusy, a każde gaśnie niezależnie od reszty.
  * Pole w dowolnej chwili to więc współczynniki startowe razy wzmocnienie każdego drgania. Nie ma tu historii
@@ -46,36 +46,14 @@ export function createPlate(n) {
   const { basis, values } = cosineBasis(n);
   const basisT = transpose(basis, n);
   return {
-    n,
-    basis,
-    /** Wartość własna drgania `(p, q)`. */
-    mu: (p, q) => values[p] + values[q],
     /** Współczynniki drgań pola. */
     decompose: (field) => multiply(multiply(basis, field, n, false), basisT, n, false),
-    /** Pole ze współczynników, każdy pomnożony przez `gain(mu, p, q)`. */
+    /** Pole ze współczynników, każdy pomnożony przez `gain(mu)`. */
     compose(coefficients, gain = () => 1) {
       const scaled = new Float64Array(n * n);
       for (let p = 0; p < n; p++)
-        for (let q = 0; q < n; q++) scaled[p * n + q] = coefficients[p * n + q] * gain(values[p] + values[q], p, q);
+        for (let q = 0; q < n; q++) scaled[p * n + q] = coefficients[p * n + q] * gain(values[p] + values[q]);
       return multiply(multiply(basis, scaled, n, true), basis, n, false);
-    },
-  };
-}
-
-/** Pręt z `n` węzłów: `decompose` i `compose` jak w płytce, na tablicach długości `n`. */
-export function createRod(n) {
-  const { basis, values } = cosineBasis(n);
-  return {
-    n,
-    decompose: (field) =>
-      Float64Array.from({ length: n }, (_, k) => field.reduce((sum, u, i) => sum + u * basis[k * n + i], 0)),
-    compose(coefficients, gain = () => 1) {
-      const out = new Float64Array(n);
-      for (let k = 0; k < n; k++) {
-        const c = coefficients[k] * gain(values[k], k);
-        for (let i = 0; i < n; i++) out[i] += c * basis[k * n + i];
-      }
-      return out;
     },
   };
 }
@@ -83,9 +61,4 @@ export function createRod(n) {
 /** Pole z funkcji `f(x, y)` na środkach oczek, `x` i `y` od 0 do 1. */
 export function sampleField(n, f) {
   return Float64Array.from({ length: n * n }, (_, k) => f(((k % n) + 0.5) / n, (Math.floor(k / n) + 0.5) / n));
-}
-
-/** Plama ciepła w kształcie Gaussa o środku `(cx, cy)` i szerokości `sigma`. */
-export function hotSpot(cx, cy, sigma, height = 1) {
-  return (x, y) => height * Math.exp(-((x - cx) ** 2 + (y - cy) ** 2) / (2 * sigma ** 2));
 }

@@ -49,21 +49,20 @@ Prawy dolny róg należy do numeru slajdu. Najmniejszy napis ma 30 px.
 
 ## Wzory i napisy (`components/ink.js`)
 
-| Funkcja                                                    | Działanie                                                                 |
-| ---------------------------------------------------------- | ------------------------------------------------------------------------- |
-| `stage(...części)`                                         | warstwa SVG, do której wkładamy wzory i napisy                            |
-| `formula(nazwa, tex, { x, y, size, anchor, tone, frame })` | wzór LaTeX, `y` to linia bazowa, `anchor` to `start`, `middle` albo `end` |
-| `lettering(nazwa, tekst, { ... })`                         | napis, `\n` łamie wiersz, a `{k-heat:gorąco}` koloruje fragment           |
-| `heading(tekst)`                                           | tytuł slajdu, zawsze w tym samym miejscu, o nazwie `tytul`                |
-| `row(nazwa, komórki, { xs, y, size, tone, anchor })`       | wiersz tabeli jako jeden napis, komórki stoją w kolejnych `xs`            |
-| `glyphs(section, nazwa, kolor)`                            | znaki wzoru albo napisu do `write`, opcjonalnie tylko w jednym kolorze    |
-| `ink(section, nazwa)`                                      | cały wzór albo napis jako jeden element, do `appear`, `dim` i `trace`     |
-| `write(tl, znaki, { at, duration })`                       | pisanie piórem, znak po znaku                                             |
-| `morph(tl, section, z, na)`                                | zamiana wzoru we wzór: wspólne znaki jadą na nowe miejsca                 |
-| `appear`, `dim`                                            | rozjaśnienie i wygaszenie                                                 |
-| `trace(tl, ink(section, 'nazwa-ramka'))`                   | obrysowanie ramki, którą zakłada opcja `frame`                            |
+| Funkcja                                              | Działanie                                                                 |
+| ---------------------------------------------------- | ------------------------------------------------------------------------- |
+| `stage(...części)`                                   | warstwa SVG, do której wkładamy wzory i napisy                            |
+| `formula(nazwa, tex, { x, y, size, anchor, tone })`  | wzór LaTeX, `y` to linia bazowa, `anchor` to `start`, `middle` albo `end` |
+| `lettering(nazwa, tekst, { ... })`                   | napis, `\n` łamie wiersz, a `{k-heat:gorąco}` koloruje fragment           |
+| `heading(tekst)`                                     | tytuł slajdu, zawsze w tym samym miejscu, o nazwie `tytul`                |
+| `row(nazwa, komórki, { xs, y, size, tone, anchor })` | wiersz tabeli jako jeden napis, komórki stoją w kolejnych `xs`            |
+| `glyphs(section, nazwa, kolor)`                      | znaki wzoru albo napisu do `write`, opcjonalnie tylko w jednym kolorze    |
+| `ink(section, nazwa)`                                | cały wzór albo napis jako jeden element, do `appear` i `dim`              |
+| `write(tl, znaki, { at, duration })`                 | pisanie piórem, znak po znaku                                             |
+| `morph(tl, section, z, na)`                          | zamiana wzoru we wzór: wspólne znaki jadą na nowe miejsca                 |
+| `appear`, `dim`                                      | rozjaśnienie i wygaszenie                                                 |
 
-- Fragment wzoru koloruje się przez `\class{k-space}{...}`. Opcja `frame` przyjmuje tę samą klasę i otacza ramką wszystko, co w niej stoi. Klasa bez koloru w motywie, np. `k-laplace`, tylko nazywa fragment.
+- Fragment wzoru koloruje się przez `\class{k-space}{...}`. Klasa bez koloru w motywie, np. `k-rate`, tylko nazywa fragment.
 - `morph` paruje znaki o tym samym kształcie i tej samej klasie, więc ta sama wielkość musi mieć w obu wzorach ten sam kolor.
 - Nawiasy rosną przez `\big`, `\Big` i podobne. `\left` i `\right` nie działają przy wysokich nawiasach, a silnik zgłasza wtedy błąd.
 - Parametr `at` to miejsce na osi czasu GSAP: sekunda w intro albo pozycja względna, np. `'<0.5'`, czyli pół sekundy po początku poprzedniej animacji.
@@ -72,12 +71,12 @@ Prawy dolny róg należy do numeru slajdu. Najmniejszy napis ma 30 px.
 
 `paintLayer(section, (ctx, seconds) => ...)` woła funkcję rysującą w każdej klatce, gdy slajd jest na ekranie. Obowiązuje jedna zasada: oś czasu zmienia tylko liczby w obiekcie `state`, a funkcja rysująca tylko je czyta. Dzięki temu krok wstecz, skok do slajdu, zrzuty i PDF działają same. `seconds` służy wyłącznie do ruchu bez znaczenia dla treści, np. kołysania kamery.
 
-Gotowe kształty: `strokePath`, `strokeFrame`, `drawDot`, `drawArrow`, `drawGrid`, `drawAxes`, `drawText`. `strokeFrame` rysuje ramkę filmu albo płytki, bez której zimna płytka zlewa się z tłem. Kolory bierzemy przez `token('--blue')` z `lib/theme.js`, a liczby formatujemy przez `decimal` i `grouped` z `lib/number.js`.
+Gotowe kształty: `strokePath`, `strokeFrame`, `drawDot`, `drawArrow`, `drawGrid`, `drawText`. `strokeFrame` rysuje ramkę filmu albo płytki, bez której zimna płytka zlewa się z tłem. Kolory bierzemy przez `token('--blue')` z `lib/theme.js`, a odstępy w dużych liczbach wstawia `grouped` z `lib/number.js`.
 
 ## Pola temperatury
 
-- `createPlate(n)` i `createRod(n)` z `lib/modes.js` liczą płytkę i pręt w przeglądarce. `decompose` daje współczynniki drgań, a `compose(współczynniki, wzmocnienie)` pole w dowolnej chwili. Wzory na wzmocnienie dla rozwiązania dokładnego, Eulera i Cranka-Nicolsona są w docstringu pliku.
-- `sampleField` i `hotSpot` budują pole startowe.
+- `createPlate(n)` z `lib/modes.js` liczy płytkę w przeglądarce. `decompose` daje współczynniki drgań, a `compose(współczynniki, wzmocnienie)` pole w dowolnej chwili. Wzory na wzmocnienie dla rozwiązania dokładnego, Eulera i Cranka-Nicolsona są w opisie na początku pliku.
+- `sampleField(n, f)` buduje pole startowe z funkcji `f(x, y)`.
 - `createHeatmap(n)` z `components/heatmap.js` maluje płaską mapę, a `drawSurface` z `components/surface.js` powierzchnię 3D. `drawSurface` zwraca rzut, którym można położyć na powierzchni punkt albo strzałkę.
 - `await createPhotoBlur(zdjęcie, { size, ratio, steps, stops })` z `components/photo.js` liczy i koloruje rozmycie raz, przy starcie strony, i zwraca `paint(ctx, { x, y, w, h, show, heat, blur })`. `ratio` musi być poniżej 0,25.
 - Okno prezentera rysuje slajd w dwóch dodatkowych kopiach, więc każda klatka kosztuje trzy razy tyle. Ciężkie obrazki przygotuj raz, przy starcie.

@@ -149,9 +149,3 @@ export function drawText(ctx, text, [x, y], { size = 44, color, align = 'center'
   ctx.fillText(text, x, y);
   ctx.restore();
 }
-
-/** Osie wykresu o początku w `[x, y]`: pozioma długości `w` i pionowa wysokości `h`, obie z grotem. */
-export function drawAxes(ctx, [x, y], { w, h, color, alpha = 1 }) {
-  drawArrow(ctx, [x - 12, y], [x + w, y], { color, width: 3, alpha });
-  drawArrow(ctx, [x, y + 12], [x, y - h], { color, width: 3, alpha });
-}

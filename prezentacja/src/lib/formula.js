@@ -38,21 +38,6 @@ function ruleOutline(rect) {
   return { d: `M0 0H${w}V${h}H0Z`, key: `rule-${Math.round(w)}` };
 }
 
-/**
- * Prostokąt `[x0, y0, x1, y1]` konturu w jego własnych jednostkach. MathJax zapisuje kontury tylko bezwzględnymi
- * komendami M, L, H, V, Q, T i Z, a punkt sterujący krzywej leży najwyżej odrobinę poza nią, więc wystarczą skrajne liczby.
- */
-function outlineBox(d) {
-  const [xs, ys] = [[], []];
-  for (const [, command, numbers] of d.matchAll(/([A-Z])([^A-Z]*)/g)) {
-    const values = (numbers.match(/-?[\d.]+/g) ?? []).map(Number);
-    if (command === 'H') xs.push(...values);
-    else if (command === 'V') ys.push(...values);
-    else values.forEach((v, i) => (i % 2 ? ys : xs).push(v));
-  }
-  return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
-}
-
 /** Przechodzi drzewo SVG od góry, sumując przesunięcia i skale, i dopisuje napotkane znaki do `glyphs`. */
 function collect(node, { x, y, s, tone }, glyphs) {
   for (const child of node.children) {
@@ -75,8 +60,8 @@ function collect(node, { x, y, s, tone }, glyphs) {
 
 /**
  * Składa wzór i zwraca `{ width, glyphs }` w jednostkach em. Znak ma kontur `d`, klucz `key` (kod znaku albo kreska
- * o danej szerokości), położenie `x`, `y` (oś y w górę od linii bazowej), skalę `s`, klasę koloru `tone`
- * z `\class{nazwa}{...}` i prostokąt konturu `box`.
+ * o danej szerokości), położenie `x`, `y` (oś y w górę od linii bazowej), skalę `s` i klasę koloru `tone`
+ * z `\class{nazwa}{...}`.
  */
 export function layoutFormula(source) {
   const html = adaptor.innerHTML(jax.convert(source, { display: true }));
@@ -89,8 +74,7 @@ export function layoutFormula(source) {
     width,
     glyphs: glyphs.map((g) => {
       const [x, y, s] = [g.x, g.y, g.s].map((v) => v / UNITS_PER_EM);
-      const [x0, y0, x1, y1] = outlineBox(g.d);
-      return { ...g, x, y, s, box: [x + s * x0, y + s * y0, x + s * x1, y + s * y1] };
+      return { ...g, x, y, s };
     }),
   };
 }
