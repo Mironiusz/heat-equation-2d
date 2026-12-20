@@ -1,31 +1,17 @@
 # Równanie ciepła 2D
 
-Interaktywna aplikacja okienkowa, która rozwiązuje nieustalone równanie ciepła w płaskiej płytce metodą Cranka-Nicolsona i pokazuje wynik na żywo w czterech panelach: mapie ciepła, powierzchni 3D, wykresie w czasie i bilansie mocy. Każdą opcję da się zmienić w trakcie animacji, a płytkę można grzać myszą jak palnikiem.
-
-## Wymagania
-
-- Linux albo Windows (Makefile woła `venv/bin/python` na Linuksie i `venv/Scripts/python.exe` na Windowsie),
-- Python 3.13 albo nowszy,
-- node i npm (tylko do sprawdzania formatowania markdownu prettierem),
-- GNU Make.
+Okienkowa symulacja grzania i stygnięcia cienkiej płytki. Równania i metoda są w [heat2d/MODEL_I_METODA.md](heat2d/MODEL_I_METODA.md), a slajdy w [prezentacja/README.md](prezentacja/README.md).
 
 ## Instalacja
 
-Na Linuksie:
-
-```bash
-python3 -m venv venv
-make install
-```
-
-Na Windowsie:
+Potrzebne: Python 3.13 lub nowszy, GNU Make, node z npm.
 
 ```bash
 python -m venv venv
 make install
 ```
 
-`make install` instaluje pakiet `heat2d` w trybie edytowalnym razem z narzędziami deweloperskimi (`pip install -e ".[dev]"`) oraz prettiera z `package-lock.json` (`npm ci`). Wersje bibliotek są przypięte w `pyproject.toml`.
+Na Linuksie zamiast `python` może być `python3`. Make na Windowsa: `winget install ezwinports.make`.
 
 ## Uruchomienie
 
@@ -33,83 +19,55 @@ make install
 make run
 ```
 
-To samo robi `python -m heat2d` w aktywnym `venv/`. Aplikacja startuje w scenariuszu "Płytka do grzania", w pauzie, z włączoną nagrzewnicą. Przycisk "Start" puszcza animację, a przytrzymanie lewego przycisku myszy na mapie ciepła grzeje płytkę.
+1. Wybierz scenariusz i kliknij "Start".
+2. Przytrzymaj lewy przycisk myszy na mapie ciepła, żeby grzać płytkę. W "Stygnięciu płytki" i "Elemencie z grzaniem" zaznacz najpierw "Tryb nagrzewnicy".
+3. "Zapisz widok do PNG" zapisuje zrzut okna do `output/`.
 
-## Konfiguracja
+Zmiana scenariusza, siatki, wymiarów płytki oraz boku i środka źródła zaczyna symulację od nowa. Temperatura początkowa działa od następnego resetu, reszta od razu.
 
-Tabela materiałów i wartości startowe scenariuszy leżą w `config/simulation.toml`. Plik da się edytować bez zmiany kodu:
+## Polecenia
 
-- każda stała materiałowa ma postać `{ value = ..., source = "..." }`, czyli wartość razem ze źródłem,
-- jednostki są w nazwach kluczy (`plate_width_cm`, `thickness_mm`, `time_step_s`), aplikacja sama przelicza je na SI,
-- zakresy suwaków nie są częścią pliku, leżą w `heat2d/settings.py`.
+| Polecenie                  | Co robi                                                           |
+| -------------------------- | ----------------------------------------------------------------- |
+| `make run`                 | uruchamia aplikację                                               |
+| `make check`               | lint, typy i testy, do puszczenia przed każdym commitem           |
+| `make format`              | poprawia formatowanie Pythona i markdownu                         |
+| `make films`               | nagrywa od nowa wszystkie filmy do prezentacji                    |
+| `make films FILMS="nazwa"` | nagrywa wybrane filmy, nazwy są w `prezentacja/filmy/__main__.py` |
 
-Plik jest walidowany ściśle przy starcie. Brakujący albo nadmiarowy klucz, zły typ, wartość poza zakresem suwaka albo brak pliku kończy się oknem z komunikatem i tym samym tekstem na stderr, a aplikacja wychodzi z kodem 1 bez otwierania okna symulacji. Komunikat ma postać `pole = wartość: oczekiwanie`, na przykład:
+## Gdzie co zmienić
 
-```text
-materials.aluminum.conductivity_w_mk.value = -237.0: liczba większa od 0
-```
+| Co                                                | Gdzie                               |
+| ------------------------------------------------- | ----------------------------------- |
+| stałe materiałów, wartości startowe scenariuszy   | `config/simulation.toml`            |
+| zakresy suwaków, limit siatki, punkty na wykresie | `heat2d/settings.py`                |
+| straty, energia, bilans mocy                      | `heat2d/physics.py`                 |
+| siatka, rozkład mocy źródła i nagrzewnicy         | `heat2d/grid.py`                    |
+| krok czasu                                        | `heat2d/solver.py`                  |
+| przebieg klatki i restart symulacji               | `heat2d/simulation.py`              |
+| panel sterowania                                  | `heat2d/gui/controls.py`            |
+| mapa ciepła, powierzchnia 3D, wykresy             | `heat2d/gui/panels.py`              |
+| okno i pasek stanu                                | `heat2d/gui/window.py`              |
+| tekst i czasy slajdów                             | `prezentacja/TRESC.md`, potem slajd |
 
-Aplikacja nie ma zapasowych wartości w kodzie, więc trzeba poprawić wskazane pole.
+Nowy materiał: skopiuj sekcję `[materials.*]` w `config/simulation.toml` pod nowym kluczem i podaj wartości ze źródłem. Na liście w oknie pojawi się sam, a w `tests/heat2d/test_config_file.py` trzeba go dopisać do sprawdzanej listy.
 
-## Eksport PNG
+Nowy suwak:
 
-Przycisk "Zapisz widok do PNG" w grupie "Eksport" zapisuje zrzut całego okna do katalogu `output/` w repozytorium (ignorowanego przez git, zakładanego przy pierwszym zapisie). Nazwa pliku to `heat2d_<data>_<godzina>-<milisekundy>_<scenariusz>.png`. Eksport nie zatrzymuje symulacji.
+1. Klucz w `SettingKey` i wiersz w tabeli `SLIDERS`, oba w `heat2d/settings.py`.
+2. Pole w rekordzie z `heat2d/model.py`.
+3. Wartość startowa w `config/simulation.toml`, w każdym scenariuszu, którego dotyczy, albo w sekcji `[heater]`.
 
-## Sprawdzenie
+Opis w kodzie dodaj tylko wtedy, gdy mówi coś, czego z kodu nie widać: powód, wzór, jednostkę albo pułapkę.
 
-```bash
-make check
-```
+## Gdy coś nie działa
 
-`make check` uruchamia kolejno:
-
-- `make lint`: ruff (lint i formatowanie) oraz prettier dla plików `.md`,
-- `make typecheck`: mypy dla `heat2d/`, `tests/` i `prezentacja/filmy/`,
-- `make test`: pytest z pokryciem gałęzi dla logiki i numeryki (interfejs jest sprawdzany ręcznie).
-
-`make format` poprawia formatowanie Pythona i markdownu.
-
-## Budowa programu
-
-Kod aplikacji jest w katalogu `heat2d/`. Plik korzysta tylko z tych, które są w tabeli nad nim.
-
-| Plik                         | Co w nim jest                                                                               |
-| ---------------------------- | ------------------------------------------------------------------------------------------- |
-| `settings.py`                | Stałe i tabela `SLIDERS`, w której każdy suwak ma jeden wiersz.                             |
-| `model.py`                   | Rekordy z ustawieniami, materiałami i wynikiem klatki.                                      |
-| `grid.py`                    | Siatka węzłów, rozkład mocy źródła i nagrzewnicy, pole startowe i punkty kontrolne.         |
-| `physics.py`                 | Współczynniki równania, granica Biota, energia, straty, bilans mocy i rozwiązanie dokładne. |
-| `config_file.py`             | Odczyt i sprawdzenie `config/simulation.toml`.                                              |
-| `solver.py`                  | Krok czasu metodą Cranka-Nicolsona.                                                         |
-| `simulation.py`              | Stan symulacji (`SimulationSession`): stosuje zmiany ustawień i liczy klatki.               |
-| `gui/export.py`              | Zapis okna do PNG.                                                                          |
-| `gui/panels.py`              | Mapa ciepła, powierzchnia 3D, wykres w czasie i bilans mocy.                                |
-| `gui/controls.py`            | Panel sterowania z suwakami.                                                                |
-| `gui/window.py`              | Okno, timer klatek i pasek stanu.                                                           |
-| `__init__.py`, `__main__.py` | Start programu przez `python -m heat2d`. Plik `gui/__init__.py` jest pusty.                 |
-
-Cztery decyzje, których nie widać od razu w kodzie:
-
-- **Obliczenia idą w wątku okna.** Przy dużej siatce albo dużym tempie spada przez to liczba klatek na sekundę, ale żaden krok czasu nie jest pomijany.
-- **Timer klatek jest jednorazowy.** Następną klatkę umawia koniec poprzedniej. Cykliczny timer przy klatkach dłuższych niż 16 ms ciągle zgłaszał nową klatkę i na Windowsie okno przestawało reagować na mysz i klawiaturę.
-- **Okno maluje się raz na klatkę.** W trakcie klatki panele się nie odświeżają, a na końcu malują się razem. Bez tego na Waylandzie okno malowało się pięć razy na klatkę.
-- **Układ równań rozwiązuje szybka diagonalizacja.** Płytka jest prostokątem z jednego materiału, więc zamiast dużego układu wystarczą dwa małe problemy własne po zmianie ustawień i cztery mnożenia macierzy w każdym kroku. Moc nagrzewnicy jest tylko po prawej stronie układu, więc ruch myszy nie wymaga nowych przygotowań.
-
-## Styl kodu
-
-- Opis piszemy tylko wtedy, gdy mówi coś, czego nie widać w kodzie: powód, wzór, jednostkę albo pułapkę. Opis funkcji i klasy to docstring, wszystko inne to komentarz `#`.
-- Plik nazywamy od tematu, bez powtarzania nazwy katalogu, a funkcję od tego, co zwraca albo robi.
-- Nowy suwak to klucz w `SettingKey`, wiersz w tabeli `SLIDERS` (oba w `heat2d/settings.py`) i pole w rekordzie z `heat2d/model.py`.
-- Linia ma do 120 znaków.
-
-## Limit siatki
-
-Przełącznik "Limit siatki" ma dwie pozycje: 200 węzłów na dłuższym boku i pełny limit, czyli 750. Pełny limit to największa siatka (co 50 węzłów), przy której okno trzymało co najmniej 30 klatek na sekundę na naszych komputerach, na Windowsie i na Linuksie. Na innym komputerze może być inna. Limit to `GRID_NODES_FULL_LIMIT` w `heat2d/settings.py`, a wyniki pomiarów są w komentarzu nad nim.
-
-## Prezentacja
-
-Katalog `prezentacja/` to osobny silnik slajdów w stylu filmów 3Blue1Brown, z własnym `package.json`. Filmy do slajdów renderuje z solvera i z okna aplikacji polecenie `make films`. Start i polecenia opisuje [prezentacja/README.md](prezentacja/README.md).
-
-## Dokumentacja
-
-- [heat2d/MODEL_I_METODA.md](heat2d/MODEL_I_METODA.md) - fizyka płytki, wyprowadzenie równań, dyskretyzacja i stabilność.
+| Objaw                                     | Co zrobić                                                                                                                            |
+| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `make install` zatrzymuje się na `npm ci` | Brakuje node. Aplikacja już działa, node jest potrzebny do `make lint` i prezentacji.                                                |
+| Na starcie wyskakuje "Błąd konfiguracji"  | Popraw w `config/simulation.toml` pole z komunikatu, np. `materials.aluminum.conductivity_w_mk.value = -237.0: liczba większa od 0`. |
+| Na Linuksie Qt nie ładuje wtyczki `xcb`   | Zainstaluj `libxcb-cursor0`.                                                                                                         |
+| Mysz przesuwa mapę, zamiast grzać         | Zaznacz "Tryb nagrzewnicy". W scenariuszu akademickim nagrzewnicy nie ma.                                                            |
+| Animacja się tnie                         | Zmniejsz tempo albo siatkę, zwiększ krok czasu lub wyłącz powierzchnię 3D.                                                           |
+| Wokół grzanego miejsca miga szachownica   | Zmniejsz krok czasu.                                                                                                                 |
+| Suwak h kończy się poniżej 100            | Tak ma być przy laminacie, dla większego h model cienkiej płytki przestaje być ważny.                                                |
