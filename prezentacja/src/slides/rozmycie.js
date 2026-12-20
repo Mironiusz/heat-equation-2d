@@ -8,20 +8,23 @@ import { STENCIL } from './wspolne.js';
 const TITLE = 'Równanie ciepła to rozmycie zdjęcia';
 const FRAME = { x: 520, y: 225, w: 560, h: 560 };
 
-/** Liczba `r` z linijki kodu, poniżej granicy 0,25, więc pętla nie wybucha. */
+// Liczba `r` z linijki kodu na slajdzie, poniżej granicy 0,25, więc pętla nie wybucha.
 const RATIO = 0.2;
 
-/** Postęp rozmycia po pierwszym kliku: szczegóły już miękną, ale zdjęcie jest jeszcze czytelne. */
+// Postęp rozmycia po pierwszym kliku: szczegóły już miękną, ale zdjęcie jest jeszcze czytelne.
 const SOFT = 0.25;
 
 const paintPhoto = await createPhotoBlur(photo, { size: 420, ratio: RATIO, steps: 600, stops: 33 });
 
-/** Zdjęcie jako płytka: jasność piksela to temperatura, a rozmycie liczy naprawdę linijka, która stoi nad zdjęciem. */
 export default {
   id: 'rozmycie',
   title: TITLE,
   summary: 'uśrednianie sąsiadów puszczone w pętli na zdjęciu',
-  html: `${layer()}${stage(heading(TITLE), formula('kod', STENCIL, { x: 800, y: 185, size: 46 }), lettering('podpis', 'Zdjęcie: jasność piksela. Płytka: temperatura', { x: 800, y: 845, size: 40 }))}`,
+  html: `${layer()}${stage(
+    heading(TITLE),
+    formula('kod', STENCIL, { x: 800, y: 185, size: 46 }),
+    lettering('podpis', 'Zdjęcie: jasność piksela. Płytka: temperatura', { x: 800, y: 845, size: 40 }),
+  )}`,
   notes: `
     <ul>
       <li>dążenie do średniej sąsiadów da się napisać w jednej linijce</li>

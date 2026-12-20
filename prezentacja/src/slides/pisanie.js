@@ -10,10 +10,8 @@ const [PLATE_WIDTH, GAP] = [720, 40];
 const PLATES = [0, 1].map((i) => ({ ...FRAME, x: FRAME.x + i * (PLATE_WIDTH + GAP), w: PLATE_WIDTH }));
 const [STEEL_X, COPPER_X] = PLATES.map(({ x }) => x + PLATE_WIDTH / 2);
 
-/** Kolumny tabeli: temperatury stoją pod swoimi płytkami, a opis wiersza między nimi. */
 const COLUMNS = [STEEL_X, 800, COPPER_X];
 
-/** Ten sam napis na dwóch płytkach w jednej skali kolorów. Tabela dotyczy osobnego pomiaru na prostej kresce. */
 export default {
   id: 'pisanie',
   title: TITLE,
@@ -21,6 +19,7 @@ export default {
   html: `${film(source, { ...FRAME, fromStep: 1 })}${layer()}${stage(
     heading(TITLE),
     row('nazwy', ['Stal nierdzewna', 'Miedź'], { xs: [STEEL_X, COPPER_X], y: 195, size: 46 }),
+    // Liczby w tabeli są z osobnego pomiaru na prostej kresce, a nie z filmu.
     lettering('pomiar', 'Jedna prosta kreska, 12 cm', { x: 800, y: 660, size: 36, tone: 'k-dim' }),
     row('wiersz-0', ['37 °C', 'Kreska po 3 s', '24 °C'], { xs: COLUMNS, y: 745, size: 54 }),
     row('wiersz-1', ['30 °C', 'Kreska po 10 s', '22 °C'], { xs: COLUMNS, y: 830, size: 54 }),

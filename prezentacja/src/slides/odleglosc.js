@@ -8,14 +8,14 @@ import { clockCaption, MAP_AND_PLOT, paintClock } from './wspolne.js';
 
 const TITLE = 'Czas nagrzania rośnie z kwadratem odległości';
 
-/** Środki kolumn tabeli: odległość od grzanej krawędzi i chwila, w której jest tam najcieplej. */
 const COLUMNS = [840, 1270];
+
+// `mark` to sekunda filmu, w której krzywa tej odległości dochodzi do szczytu. Wtedy pisze się wiersz tabeli.
 const ROWS = [
   ['5 cm', '38 s'],
   ['10 cm', '149 s'],
 ].map((cells, i) => ({ name: `wiersz-${i}`, cells, mark: data.marks_s[i] }));
 
-/** Ciepło idzie od lewej krawędzi stalowej płytki. Wiersz tabeli wchodzi, gdy jego krzywa na filmie dochodzi do szczytu. */
 export default {
   id: 'odleglosc',
   title: TITLE,

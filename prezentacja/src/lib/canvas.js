@@ -1,34 +1,30 @@
-/**
- * Warstwa canvas slajdu i podstawowe kształty. Współrzędne są zawsze w pikselach slajdu 1600 x 900.
- */
+/** Rysowanie na canvasie slajdu. Współrzędne są zawsze w pikselach slajdu 1600 x 900. */
 
 import { isSlideVisible } from './visibility.js';
 
 export const WIDTH = 1600;
 export const HEIGHT = 900;
 
-/** Gęstość canvasu względem slajdu, żeby obraz był ostry na ekranie 4K. */
+// Piksele canvasu na piksel slajdu, żeby obraz był ostry na ekranie 4K.
 const DENSITY = 2;
 
-/** Po tylu sekundach poza ekranem canvas oddaje pamięć. Wcześniej nie, bo slajd jeszcze wygasa. */
+// Po tylu sekundach poza ekranem canvas oddaje pamięć. Wcześniej nie, bo slajd jeszcze wygasa.
 const RELEASE_AFTER_S = 1.5;
 
 let motionHeld = false;
 
-/** Zatrzymuje powolny ruch rysunków na sekundzie zero, żeby dwa zrzuty tego samego kroku były identyczne. */
+/** Zatrzymuje ruch rysunków na sekundzie zero, żeby dwa zrzuty tego samego kroku były identyczne. */
 export function holdMotion() {
   motionHeld = true;
 }
 
-/** Canvas na cały slajd, pod warstwą wzorów. */
 export function layer() {
   return '<canvas class="layer" width="0" height="0"></canvas>';
 }
 
 /**
- * Maluje canvas slajdu w każdej klatce, gdy slajd jest na ekranie. `draw(ctx, seconds)` dostaje czysty canvas
- * i czas od startu strony do powolnego ruchu, który nie zależy od kliknięć (np. obrót kamery). Stan zależny
- * od kroku trzyma obiekt animowany przez oś czasu slajdu, a `draw` tylko go czyta.
+ * Maluje canvas w każdej klatce, gdy slajd jest na ekranie. `seconds` służy tylko do ruchu, który nie zależy
+ * od kliknięć, np. pulsowania strzałek. Stan kroku trzyma obiekt zmieniany przez oś czasu, a `draw` tylko go czyta.
  */
 export function paintLayer(section, draw) {
   const canvas = section.querySelector('canvas.layer');
@@ -49,7 +45,6 @@ export function paintLayer(section, draw) {
   requestAnimationFrame(tick);
 }
 
-/** Łamana przez punkty `[x, y]`. */
 export function strokePath(ctx, points, { color, width = 4, dash = [], alpha = 1 }) {
   ctx.save();
   ctx.globalAlpha *= alpha;
@@ -63,7 +58,6 @@ export function strokePath(ctx, points, { color, width = 4, dash = [], alpha = 1
   ctx.restore();
 }
 
-/** Ramka prostokąta `{ x, y, w, h }`, np. brzeg płytki albo nagranego okna. */
 export function strokeFrame(ctx, { x, y, w, h }, { color, width = 3, alpha = 1 }) {
   ctx.save();
   ctx.globalAlpha *= alpha;
@@ -73,7 +67,6 @@ export function strokeFrame(ctx, { x, y, w, h }, { color, width = 3, alpha = 1 }
   ctx.restore();
 }
 
-/** Punkt z delikatną poświatą w tym samym kolorze. */
 export function drawDot(ctx, [x, y], { color, radius = 9, glow = 3, alpha = 1 }) {
   ctx.save();
   ctx.globalAlpha *= alpha;
@@ -93,10 +86,10 @@ export function drawDot(ctx, [x, y], { color, radius = 9, glow = 3, alpha = 1 })
   ctx.restore();
 }
 
-/** Strzałka z grotem, który maleje razem ze strzałką. Krótszej niż 8 px nie widać. */
 export function drawArrow(ctx, [x1, y1], [x2, y2], { color, width = 5, alpha = 1 }) {
   const length = Math.hypot(x2 - x1, y2 - y1);
   if (length < 8) return;
+  // Grot maleje razem ze strzałką.
   const head = Math.min(width * 4.2, length * 0.6);
   const [ux, uy] = [(x2 - x1) / length, (y2 - y1) / length];
   const base = [x2 - ux * head, y2 - uy * head];
@@ -117,7 +110,6 @@ export function drawArrow(ctx, [x1, y1], [x2, y2], { color, width = 5, alpha = 1
   ctx.restore();
 }
 
-/** Siatka współrzędnych w tle, jak płaszczyzna liczbowa: linie co `step` px w prostokącie `x, y, w, h`. */
 export function drawGrid(ctx, { x = 0, y = 0, w = WIDTH, h = HEIGHT, step = 80, color, alpha = 0.25 }) {
   for (let gx = x; gx <= x + w + 0.5; gx += step)
     strokePath(
@@ -139,7 +131,7 @@ export function drawGrid(ctx, { x = 0, y = 0, w = WIDTH, h = HEIGHT, step = 80, 
     );
 }
 
-/** Napis na canvasie fontem prezentacji, do liczb, które zmieniają się w każdej klatce. `align` to left, center albo right. */
+/** Do liczb, które zmieniają się w każdej klatce. Stałe napisy składa `lettering`. */
 export function drawText(ctx, text, [x, y], { size = 44, color, align = 'center', alpha = 1 }) {
   ctx.save();
   ctx.globalAlpha *= alpha;

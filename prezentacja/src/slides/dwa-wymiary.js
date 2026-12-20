@@ -5,14 +5,17 @@ import { token } from '../lib/theme.js';
 const TITLE = 'W dwóch wymiarach działa ta sama zasada';
 const [CENTER_X, CENTER_Y, STEP] = [430, 490, 120];
 
-/** Siatka ma tyle punktów od środka w każdą stronę. */
+// Siatka ma tyle punktów od środka w każdą stronę.
 const REACH = 2;
 const OFFSETS = Array.from({ length: 2 * REACH + 1 }, (_, i) => i - REACH);
 const FORMULA = { x: 1150, y: 510, size: 66 };
 
+const LEFT_SIDE = String.raw`\class{k-accent}{\frac{\partial u}{\partial t}} = \alpha \,`;
+const ALONG_X = String.raw`\class{k-space}{\frac{\partial^2 u}{\partial x^2}}`;
+const ALONG_Y = String.raw`\class{k-space}{\frac{\partial^2 u}{\partial y^2}}`;
+
 const pointAt = (column, row) => [CENTER_X + STEP * column, CENTER_Y + STEP * row];
 
-/** Siatka punktów z góry. Środkowy punkt ma najpierw dwóch sąsiadów, a potem czterech, i tak samo rośnie równanie obok. */
 export default {
   id: 'dwa-wymiary',
   title: TITLE,
@@ -21,21 +24,9 @@ export default {
     heading(TITLE),
     formula('os-x', 'x', { x: CENTER_X + STEP * REACH + 42, y: CENTER_Y + 12, size: 52, tone: 'k-space' }),
     formula('os-y', 'y', { x: CENTER_X, y: CENTER_Y - STEP * REACH - 28, size: 52, tone: 'k-space' }),
-    formula(
-      'jeden',
-      String.raw`\class{k-accent}{\frac{\partial u}{\partial t}} = \alpha \, \class{k-space}{\frac{\partial^2 u}{\partial x^2}}`,
-      FORMULA,
-    ),
-    formula(
-      'dwa',
-      String.raw`\class{k-accent}{\frac{\partial u}{\partial t}} = \alpha \, \Big( \class{k-space}{\frac{\partial^2 u}{\partial x^2}} + \class{k-space}{\frac{\partial^2 u}{\partial y^2}} \Big)`,
-      FORMULA,
-    ),
-    formula(
-      'laplasjan',
-      String.raw`\class{k-accent}{\frac{\partial u}{\partial t}} = \alpha \, \class{k-space}{\nabla^2 u}`,
-      { ...FORMULA, size: 84 },
-    ),
+    formula('jeden', `${LEFT_SIDE} ${ALONG_X}`, FORMULA),
+    formula('dwa', String.raw`${LEFT_SIDE} \Big( ${ALONG_X} + ${ALONG_Y} \Big)`, FORMULA),
+    formula('laplasjan', String.raw`${LEFT_SIDE} \class{k-space}{\nabla^2 u}`, { ...FORMULA, size: 84 }),
   )}`,
   notes: `
     <ul>

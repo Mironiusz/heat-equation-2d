@@ -9,13 +9,13 @@ const CENTER = (LEFT + RIGHT) / 2;
 const MIDDLE = (TOP + BOTTOM) / 2;
 const LABELS_Y = 835;
 
-/** Odległości strzałek przewodzenia od środka płytki, w obie strony. */
+// Odległości strzałek przewodzenia od środka płytki, w obie strony.
 const CONDUCTION_SPOTS = [70, 210, 350];
 const LOSS_SPOTS = Array.from({ length: 12 }, (_, i) => LEFT + 40 + (i * (RIGHT - LEFT - 80)) / 11);
 const HEATER_SPOTS = [-60, 0, 60];
 const HEATER_TOP = 375;
 
-/** Strzałki strat bliżej środka niż tyle pikseli ustępują miejsca palnikowi. */
+// Strzałki strat bliżej środka niż tyle pikseli ustępują miejsca palnikowi.
 const HEATER_REACH = 110;
 
 const EQUATION = [
@@ -25,7 +25,6 @@ const EQUATION = [
   String.raw`\class{k-power}{\; + \; p}`,
 ].join(' ');
 
-/** Przekrój płytki z boku. Każdy człon równania dopisuje się razem ze swoimi strzałkami i podpisem w tym samym kolorze. */
 export default {
   id: 'plytka',
   title: TITLE,
@@ -58,7 +57,6 @@ export default {
     const state = { show: 0, conduction: 0, loss: 0, heater: 0, hot: 0.45 };
     const temperature = (x) => 0.12 + state.hot * Math.exp(-(((x - CENTER) / 300) ** 2));
 
-    /** Powolne pulsowanie długości strzałek. */
     const pulse = (seconds, offset) => 1 + 0.12 * Math.sin(seconds * 3 + offset);
 
     function paintPlate(ctx) {
@@ -88,10 +86,10 @@ export default {
       }
     }
 
-    /** Im cieplejsze miejsce, tym dłuższa strzałka. Pod zapalonym palnikiem górne strzałki znikają, żeby się nie krzyżowały. */
     function paintLoss(ctx, seconds) {
       LOSS_SPOTS.forEach((x, i) => {
         const length = (26 + 110 * temperature(x)) * state.loss * pulse(seconds, i * 1.7);
+        // Górne strzałki znikają pod zapalonym palnikiem, żeby się z nim nie krzyżowały.
         const underHeater = Math.abs(x - CENTER) < HEATER_REACH;
         drawArrow(ctx, [x, TOP - 12], [x, TOP - 12 - length], {
           color: teal,

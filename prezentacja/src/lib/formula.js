@@ -1,9 +1,7 @@
 /**
- * Wzór LaTeX jako lista konturów (D-004). MathJax składa wzór w SVG, a ten moduł spłaszcza wynik do listy znaków:
- * kontur, położenie, skala i klasa koloru. Dzięki temu każdy znak wzoru można osobno narysować piórem
- * i przesunąć do innego wzoru, czego nie da się zrobić ze wzorem złożonym z tekstu i fontu.
- *
- * Wszystko liczy się z tekstu wyniku MathJaxa, bez pomiarów DOM, więc działa też na ukrytym slajdzie.
+ * MathJax składa wzór w SVG, a ten moduł rozbija go na znaki, żeby każdy dało się osobno narysować piórem
+ * i przesunąć do innego wzoru. Wszystko liczy się z tekstu SVG, bez pomiarów na stronie, więc działa też
+ * na ukrytym slajdzie.
  */
 
 import { mathjax } from 'mathjax-full/js/mathjax.js';
@@ -15,7 +13,7 @@ import 'mathjax-full/js/input/tex/base/BaseConfiguration.js';
 import 'mathjax-full/js/input/tex/ams/AmsConfiguration.js';
 import 'mathjax-full/js/input/tex/html/HtmlConfiguration.js';
 
-/** Jednostki MathJaxa na jeden rozmiar fontu. */
+// Jednostki MathJaxa na jeden rozmiar fontu.
 const UNITS_PER_EM = 1000;
 
 const adaptor = liteAdaptor();
@@ -25,20 +23,19 @@ const jax = mathjax.document('', {
   OutputJax: new SVG({ fontCache: 'none' }),
 });
 
-/** Odczytuje przesunięcie i skalę z atrybutu `transform` zapisanego przez MathJaxa. */
 function readTransform(value) {
   const shift = /translate\(([-\d.]+)[ ,]+([-\d.]+)\)/.exec(value ?? '');
   const scale = /scale\(([-\d.]+)\)/.exec(value ?? '');
   return { dx: shift ? Number(shift[1]) : 0, dy: shift ? Number(shift[2]) : 0, s: scale ? Number(scale[1]) : 1 };
 }
 
-/** Kontur kreski ułamkowej albo pierwiastka, którą MathJax daje jako prostokąt. */
+/** Kreska ułamkowa albo pierwiastka, którą MathJax daje jako prostokąt. */
 function ruleOutline(rect) {
   const [w, h] = ['width', 'height'].map((name) => Number(rect.getAttribute(name)));
   return { d: `M0 0H${w}V${h}H0Z`, key: `rule-${Math.round(w)}` };
 }
 
-/** Przechodzi drzewo SVG od góry, sumując przesunięcia i skale, i dopisuje napotkane znaki do `glyphs`. */
+/** Schodzi po drzewie SVG, sumuje przesunięcia i skale i dopisuje napotkane znaki do `glyphs`. */
 function collect(node, { x, y, s, tone }, glyphs) {
   for (const child of node.children) {
     const t = readTransform(child.getAttribute('transform'));
@@ -59,9 +56,8 @@ function collect(node, { x, y, s, tone }, glyphs) {
 }
 
 /**
- * Składa wzór i zwraca `{ width, glyphs }` w jednostkach em. Znak ma kontur `d`, klucz `key` (kod znaku albo kreska
- * o danej szerokości), położenie `x`, `y` (oś y w górę od linii bazowej), skalę `s` i klasę koloru `tone`
- * z `\class{nazwa}{...}`.
+ * Szerokość i znaki wzoru w jednostkach em, oś y w górę od linii bazowej. Znak ma kontur `d`, położenie, skalę `s`,
+ * klucz `key` (kod znaku albo kreska o danej szerokości) i klasę koloru `tone` z `\class{nazwa}{...}`.
  */
 export function layoutFormula(source) {
   const html = adaptor.innerHTML(jax.convert(source, { display: true }));

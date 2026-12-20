@@ -7,7 +7,6 @@ import { token } from '../lib/theme.js';
 const TITLE = 'Płytka, którą można grzać myszą';
 const FRAME = { x: 184, y: 118, w: 1232, h: 693 };
 
-/** Całe okno aplikacji. Na filmie mysz grzeje płytkę po ósemce, a w połowie ktoś zmienia materiał. */
 export default {
   id: 'aplikacja',
   title: TITLE,

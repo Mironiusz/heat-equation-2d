@@ -9,7 +9,7 @@ const TITLE = 'Najprostsza pętla wybucha';
 
 const NODES = 32;
 
-/** Liczba `alpha * dt / dx^2`, ta sama po obu stronach. Prosta pętla jest na płytce stabilna tylko do 0,25. */
+// Liczba `alpha * dt / dx^2`, ta sama po obu stronach. Prosta pętla jest na płytce stabilna tylko do 0,25.
 const RATIO = 0.35;
 const STEPS = 15;
 
@@ -22,18 +22,17 @@ const start = plate.decompose(
   sampleField(NODES, (x, y) => (Math.abs(x - 0.5) < 0.2 && Math.abs(y - 0.5) < 0.2 ? 0.85 : 0.1)),
 );
 
-/** Przez ile każda z metod mnoży drganie w jednym kroku. */
+// Przez ile każda z metod mnoży drganie o wartości własnej `mu` w jednym kroku.
 const simpleLoop = (mu) => 1 - RATIO * mu;
 const crankNicolson = (mu) => (1 - (RATIO * mu) / 2) / (1 + (RATIO * mu) / 2);
 
-/** Pole po `steps` krokach metody. Między krokami jest mieszane z dwóch sąsiednich, żeby ruch był płynny. */
+/** Pole po `steps` krokach. Między krokami jest mieszane z dwóch sąsiednich, żeby ruch był płynny. */
 function fieldAfter(method, steps) {
   const whole = Math.floor(steps);
   const part = steps - whole;
   return plate.compose(start, (mu) => method(mu) ** whole * (1 - part + part * method(mu)));
 }
 
-/** Dwie metody od tego samego stanu i z tym samym krokiem czasu. Wybucha tylko prosta pętla. */
 export default {
   id: 'pod-spodem',
   title: TITLE,

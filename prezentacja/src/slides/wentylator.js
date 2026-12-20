@@ -10,18 +10,15 @@ import { clock } from './timing.js';
 const TITLE = 'Włączamy wentylator';
 const FRAME = { x: 40, y: 150, w: 1120, h: 630 };
 
-/** Środki dwóch kolumn po prawej: czas od włączenia wentylatora i temperatura. */
 const COLUMNS = [1280, 1488];
+
+// `mark` to sekunda filmu, w której zegar symulacji dochodzi do czasu z tego wiersza.
 const ROWS = [
   ['0', '176 °C'],
   ['1 minuta', '74 °C'],
   ['5 minut', '56 °C'],
 ].map((cells, i) => ({ name: `wiersz-${i}`, cells, mark: data.marks_s[i] }));
 
-/**
- * Dalszy ciąg slajdu `bilans`: procesor ma 176 stopni i ktoś włącza wentylator. Oba filmy mają te same klatki, więc
- * h, zegar i temperatura po prawej idą za tym, który właśnie widać.
- */
 export default {
   id: 'wentylator',
   title: TITLE,
@@ -54,6 +51,7 @@ export default {
     paintLayer(section, (ctx) => {
       ctx.globalAlpha = state.show;
       strokeFrame(ctx, FRAME, { color: line });
+      // Oba filmy mają te same klatki, więc liczby po prawej idą za tym, który właśnie widać.
       const now = (key) => valueAt(state.balance > 0 ? balanceVideo : windowVideo, data, key);
       drawText(ctx, String(now('heat_transfer')), [1425, 240], { size: 84, color: teal, align: 'left' });
       drawText(ctx, clock(Math.floor(now('time_s'))), [COLUMNS[0], 480], { size: 60, color: yellow });

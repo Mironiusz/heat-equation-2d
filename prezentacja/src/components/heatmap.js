@@ -1,9 +1,8 @@
 import { inferno } from '../lib/colormap.js';
 
 /**
- * Mapa ciepła pola `rows x cols` na canvasie. Pamięta własny mały obrazek, więc jedna mapa to jedno wywołanie
- * `createHeatmap`. Malowanie: `paint(ctx, field, { x, y, w, h, low, high, smooth, color, alpha })`, gdzie
- * `low` i `high` to granice skali, a `smooth: false` pokazuje pojedyncze oczka siatki.
+ * Zwrócona funkcja pamięta swój mały obrazek, więc jedna mapa to jedno wywołanie `createHeatmap`. `low` i `high`
+ * to granice skali, a `smooth: false` pokazuje pojedyncze oczka siatki.
  */
 export function createHeatmap(rows, cols = rows) {
   const tile = document.createElement('canvas');

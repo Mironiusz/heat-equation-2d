@@ -12,7 +12,7 @@ const TITLE = 'Jak przypalić płytkę drukowaną w trzy sekundy';
 const FRAME = { x: 40, y: 150, w: 1120, h: 630 };
 const SIDE_X = 1382;
 
-/** Temperatura zeszklenia laminatu, od której aplikacja pokazuje ostrzeżenie. */
+// Temperatura zeszklenia laminatu, od której aplikacja pokazuje ostrzeżenie.
 const LIMIT_C = 130;
 const WARNING = ['UWAGA: T max powyżej', 'temperatury granicznej'];
 
@@ -23,18 +23,15 @@ const FACTS = [
   { name: 'rekord', label: 'Nasz rekord po 1 s', value: 'ponad 60 000 °C' },
 ].map((fact, i) => ({ ...fact, y: 412 + 104 * i }));
 
-/** Sekunda, w której nagranie rekordu dochodzi do ostatniej klatki. */
 const RECORD_END_S = recordData.max_temperature_c.length / recordData.fps;
 
-/**
- * Dwa nagrania okna: laminat z ustawieniami domyślnymi i rekord ze skrajnymi. Licznik i ostrzeżenie po prawej idą za
- * filmem, który właśnie widać, a wiersze listy wchodzą wtedy, gdy film dochodzi do ich temperatury.
- */
+const FILMS = film(laminateFilm, { ...FRAME, fromStep: 1 }) + film(recordFilm, { ...FRAME, fromStep: 2 });
+
 export default {
   id: 'laminat',
   title: TITLE,
   summary: 'laminat pod palnikiem i rekord temperatury',
-  html: `${film(laminateFilm, { ...FRAME, fromStep: 1 })}${film(recordFilm, { ...FRAME, fromStep: 2 })}${layer()}${stage(
+  html: `${FILMS}${layer()}${stage(
     heading(TITLE),
     ...FACTS.flatMap(({ name, label, value, y }) => [
       lettering(`opis-${name}`, label, { x: SIDE_X, y, size: 34, tone: 'k-dim' }),
@@ -66,6 +63,7 @@ export default {
     paintLayer(section, (ctx) => {
       ctx.globalAlpha = state.show;
       strokeFrame(ctx, FRAME, { color: line });
+      // Licznik i ostrzeżenie idą za filmem, który właśnie widać.
       const [video, data] = state.record > 0 ? [recordVideo, recordData] : [laminateVideo, laminateData];
       const hottest = valueAt(video, data, 'max_temperature_c');
       const tooHot = hottest > LIMIT_C;

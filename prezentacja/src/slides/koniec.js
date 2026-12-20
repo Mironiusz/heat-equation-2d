@@ -3,16 +3,19 @@ import { appear, glyphs, heading, lettering, stage, write } from '../components/
 import source from '../filmy/tytul.webm';
 
 const TITLE = 'Podsumowanie';
+const RULE = 'Każdy punkt dąży do średniej swoich sąsiadów\ni można to wyliczyć.';
 
-/** Krycie filmu w tle, na tyle małe, żeby napisy na nim było widać z końca sali. */
+// Na tyle małe, żeby napisy na filmie było widać z końca sali.
 const FILM_OPACITY = 0.25;
 
-/** Film tytułowy w pętli, przyciemniony, a na nim zasada do zapamiętania. Zostaje na ekranie w czasie pytań. */
 export default {
   id: 'koniec',
   title: TITLE,
   summary: 'jedna zasada do zapamiętania i pytania',
-  html: `${film(source, { loop: true, still: 5.2 })}${stage(heading(TITLE), lettering('zasada', 'Każdy punkt dąży do średniej swoich sąsiadów\ni można to wyliczyć.', { x: 800, y: 450, size: 68 }))}`,
+  html: `${film(source, { loop: true, still: 5.2 })}${stage(
+    heading(TITLE),
+    lettering('zasada', RULE, { x: 800, y: 450, size: 68 }),
+  )}`,
   notes: `
     <ul>
       <li>każdy punkt płytki dąży do średniej swoich sąsiadów i z tego wychodzi prawie wszystko, co dzisiaj

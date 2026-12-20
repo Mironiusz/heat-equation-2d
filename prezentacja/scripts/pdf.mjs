@@ -1,23 +1,19 @@
 /**
- * Zapasowe PDF-y z builda offline (dist/index.html). Użycie: npm run build && npm run pdf
- * Nazwy plików biorą się z pola `name` w package.json. Wynik w dist/:
- * - NAZWA-kroki.pdf: strona na każde kliknięcie, zrzuty ekranu. Do prowadzenia prezentacji z przeglądarki PDF,
- *   gdy plik HTML zawiedzie: pilot przewija strony jak kroki.
- * - NAZWA.pdf: slajd na stronę w stanie końcowym, z widoku druku reveal.js. Tekst wektorowy i klikalne linki,
- *   do rozesłania po prezentacji.
- * - NAZWA-notatki.pdf: jak wyżej, a po każdym slajdzie strona z notatkami i czasem.
+ * Zapasowe PDF-y z `dist/index.html`. NAZWA-kroki.pdf ma stronę na każde kliknięcie, do prowadzenia prezentacji,
+ * gdy plik HTML zawiedzie. NAZWA.pdf ma stronę na slajd i tekst wektorowy, do rozesłania, a NAZWA-notatki.pdf
+ * także notatki.
  */
 
 import { resolve } from 'node:path';
 import { deckName, goToStep, launchBrowser, openDeck, reportErrors, root } from './deck.mjs';
 
-/** Canvasy rysuje pętla requestAnimationFrame, więc dostają chwilę po ułożeniu stron. */
+// Canvasy rysuje pętla requestAnimationFrame, więc dostają chwilę po ułożeniu stron.
 const SETTLE_MS = 1500;
 
 const browser = await launchBrowser('chromium');
 const errors = [];
 
-/** PDF z widoku druku reveal.js (`query` wybiera wariant, np. z notatkami). */
+/** `query` wybiera wariant widoku druku reveal.js, np. z notatkami. */
 async function printView(query, file) {
   const page = await openDeck(browser, errors, query);
   await page.waitForFunction(() => document.querySelectorAll('.pdf-page').length === window.__deck.slides.length);
@@ -29,7 +25,6 @@ async function printView(query, file) {
   console.log(`Zapisano ${path}`);
 }
 
-/** PDF ze zrzutów ekranu: strona na każdy krok każdego slajdu. */
 async function stepsPdf(file) {
   const page = await openDeck(browser, errors);
   const slides = await page.evaluate(() => window.__deck.slides);

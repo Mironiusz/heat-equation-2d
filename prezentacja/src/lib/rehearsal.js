@@ -1,11 +1,7 @@
 /**
- * Pomiar próby z zegarem. Włącza się tylko z parametrem `?proba` w adresie.
- *
- * Mierzy, ile czasu slajd był na ekranie (sumując powroty), i trzyma wynik w localStorage,
- * więc odświeżenie strony go nie kasuje. Bez localStorage (np. zablokowanego w przeglądarce)
- * pomiar działa do odświeżenia strony. Po próbie w konsoli przeglądarki:
- * - `__proba()`: tabela czasów i gotowe wpisy do `src/slides/timing.js`, po tym jak te same czasy trafią do `TRESC.md`;
- * - `__proba.reset()`: nowy pomiar.
+ * Pomiar próby z zegarem, włączany parametrem `?proba` w adresie. W konsoli przeglądarki `__proba()` wypisuje czasy
+ * slajdów i gotowe wpisy do `timing.js`, a `__proba.reset()` zaczyna od nowa. Wynik leży w localStorage, więc
+ * przetrwa odświeżenie strony.
  */
 
 const KEY = 'proba-czasy';
@@ -32,7 +28,9 @@ export function startRehearsal(deck, slides) {
     since = now;
     try {
       localStorage.setItem(KEY, JSON.stringify(times));
-    } catch {}
+    } catch {
+      // Przeglądarka może blokować localStorage. Pomiar działa wtedy do odświeżenia strony.
+    }
   }
 
   deck.on('slidechanged', (event) => {
@@ -47,7 +45,8 @@ export function startRehearsal(deck, slides) {
     console.table(rows);
     const total = rows.reduce((sum, r) => sum + r.sekundy, 0);
     const entries = rows.map((r) => `  '${r.id}': ${Math.max(15, Math.round(r.sekundy / 15) * 15)},`).join('\n');
-    return `Razem ${Math.round(total / 60)} min. Najpierw popraw czasy w nagłówkach TRESC.md, a potem wpisy w src/slides/timing.js:\n${entries}`;
+    const advice = 'Najpierw popraw czasy w nagłówkach TRESC.md, a potem wpisy w src/slides/timing.js:';
+    return `Razem ${Math.round(total / 60)} min. ${advice}\n${entries}`;
   };
   window.__proba.reset = () => {
     for (const id of Object.keys(times)) delete times[id];

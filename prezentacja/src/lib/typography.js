@@ -1,16 +1,6 @@
 /**
- * Polska typografia tekstu na slajdzie (D-007), nakładana na napisy i na gotowy DOM slajdu przy starcie.
- *
- * - Myślnik: w źródle piszemy zwykły dywiz otoczony spacjami (" - "), bo znaki typograficzne są w kodzie
- *   zakazane, a na slajdzie stoi półpauza.
- * - Cudzysłów: w źródle piszemy zwykły znak `"`, a na slajdzie stoi polski cudzysłów, dolny otwierający
- *   i górny zamykający. Otwierający jest ten na początku wyrazu, każdy inny jest zamykający.
- * - Zwisające spójniki: po jednoliterowym wyrazie (a, i, o, u, w, z) stoi twarda spacja, więc taki wyraz
- *   nigdy nie zostaje na końcu linii. Ta zamiana idzie przed zamianą cudzysłowów, więc widzi jeszcze zwykły znak `"`.
- * - Wyraz z dywizem (Crank-Nicolson): po dywizie między literami stoi niewidoczny znak łączący, więc przeglądarka
- *   nie łamie wyrazu na dywizie.
- *
- * Notatki prezentera nie przechodzą przez tę funkcję, bo widzi je tylko prelegent.
+ * Polska typografia napisów na slajdzie. W kodzie stoją zwykłe znaki z klawiatury: dywiz między spacjami zmienia się
+ * w półpauzę, a cudzysłów w polski. Notatki prezentera zostają bez zmian, bo widzi je tylko prelegent.
  */
 
 const SKIP = 'code, svg, script, style';
@@ -20,12 +10,15 @@ const QUOTE_OPEN = '\u201E';
 const QUOTE_CLOSE = '\u201D';
 const WORD_JOINER = '\u2060';
 const SPACED_HYPHEN = / - /g;
+// Dostaje niewidoczny znak łączący, żeby przeglądarka nie łamała wyrazu na dywizie, np. Crank-Nicolson.
 const WORD_HYPHEN = /(?<=\p{L})-(?=\p{L})/gu;
+// Jednoliterowy wyraz dostaje twardą spację, więc nie zostaje na końcu linii. Ta zamiana idzie przed cudzysłowami,
+// bo sama szuka zwykłego znaku `"`.
 const ORPHAN = /(?<=^|[\s("])([aiouwzAIOUWZ])\s+/g;
+// Otwierający jest cudzysłów na początku wyrazu, a każdy inny jest zamykający.
 const OPENING_QUOTE = /(?<=^|[\s(])"(?=\S)/g;
 const STRAIGHT_QUOTE = /"/g;
 
-/** Tekst z polską typografią. */
 export function typesetText(text) {
   return text
     .replace(SPACED_HYPHEN, ` ${EN_DASH} `)
@@ -35,7 +28,7 @@ export function typesetText(text) {
     .replace(STRAIGHT_QUOTE, QUOTE_CLOSE);
 }
 
-/** Poprawia typografię tekstu HTML w `root`. Napisy SVG z `ink.js` przechodzą przez `typesetText` już przy składaniu. */
+/** Pomija SVG, bo napisy z `ink.js` przechodzą przez `typesetText` już przy składaniu. */
 export function typeset(root) {
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
     acceptNode: (node) => (node.parentElement.closest(SKIP) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT),

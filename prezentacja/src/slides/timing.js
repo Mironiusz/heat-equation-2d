@@ -1,8 +1,4 @@
-/**
- * Plan czasu: sekundy na slajd, po id. Czas zmienia się najpierw w `TRESC.md`, a dopiero potem tutaj, i pilnuje tego
- * `npm run snapshots`. Widok prezentera (S) pokazuje na tej podstawie, czy mówimy za wolno, a notatki podają
- * docelową godzinę końca slajdu.
- */
+// Sekundy na slajd. Najpierw zmieniamy `TRESC.md`, a potem ten plik. Zgodność sprawdza `npm run snapshots`.
 export const TIMING = {
   tytul: 25,
   pytanie: 50,

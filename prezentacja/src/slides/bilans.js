@@ -10,7 +10,7 @@ import { clockCaption, MAP_AND_PLOT, paintClock } from './wspolne.js';
 const TITLE = 'Płytka nagrzewa się, aż oddaje tyle, ile dostaje';
 const COLUMNS = [740, 1030, 1340];
 
-/** Procesor, który stale dostaje 30 W. Moce mają kolory z wykresu aplikacji: dostarczana czerwony, oddawana niebieski. */
+// Moce mają kolory z wykresu aplikacji: dostarczana czerwony, oddawana niebieski.
 export default {
   id: 'bilans',
   title: TITLE,

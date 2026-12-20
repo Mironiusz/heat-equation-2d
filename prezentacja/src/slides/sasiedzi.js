@@ -9,12 +9,15 @@ const [FIRST, THIRD] = [0.32, 0.62];
 const MEAN = (FIRST + THIRD) / 2;
 const FORMULA = { x: 800, y: 250, size: 68 };
 
+const MIDDLE_RATE = String.raw`\class{k-accent}{\frac{\partial u_2}{\partial t}}`;
+const RATE = String.raw`\class{k-accent}{\frac{\partial u}{\partial t}}`;
+const SECOND_DERIVATIVE = String.raw`\class{k-space}{\frac{\partial^2 u}{\partial x^2}}`;
+
 const heightOf = (u) => FLOOR - LIFT * u;
 
-/** Wysokość linii, która łączy wierzchołki obu sąsiadów. Nad środkowym punktem jest to ich średnia. */
+/** Punkt linii, która łączy wierzchołki obu sąsiadów. Nad środkowym punktem jest to ich średnia. */
 const meanLineAt = (x) => [x, heightOf(FIRST + ((THIRD - FIRST) * (x - XS[0])) / (XS[2] - XS[0]))];
 
-/** Trzy sąsiednie punkty pręta. Środkowy dąży do średniej sąsiadów, a z tego zdania wychodzi druga pochodna. */
 export default {
   id: 'sasiedzi',
   title: TITLE,
@@ -23,21 +26,13 @@ export default {
     heading(TITLE),
     ...XS.map((x, i) => formula(`u${i + 1}`, `u_${i + 1}`, { x, y: FLOOR + 62, size: 54 })),
     lettering('srednia', '{k-space:średnia sąsiadów}', { x: 856, y: heightOf(MEAN) + 48, size: 38, anchor: 'start' }),
-    formula(
-      'roznica',
-      String.raw`\class{k-accent}{\frac{\partial u_2}{\partial t}} \;\sim\; \class{k-space}{\frac{u_1 + u_3}{2} - u_2}`,
-      FORMULA,
-    ),
+    formula('roznica', String.raw`${MIDDLE_RATE} \;\sim\; \class{k-space}{\frac{u_1 + u_3}{2} - u_2}`, FORMULA),
     formula(
       'iloraz',
-      String.raw`\class{k-accent}{\frac{\partial u_2}{\partial t}} = \alpha \, \class{k-space}{\frac{u_1 - 2 u_2 + u_3}{\Delta x^2}}`,
+      String.raw`${MIDDLE_RATE} = \alpha \, \class{k-space}{\frac{u_1 - 2 u_2 + u_3}{\Delta x^2}}`,
       FORMULA,
     ),
-    formula(
-      'pochodna',
-      String.raw`\class{k-accent}{\frac{\partial u}{\partial t}} = \alpha \, \class{k-space}{\frac{\partial^2 u}{\partial x^2}}`,
-      FORMULA,
-    ),
+    formula('pochodna', String.raw`${RATE} = \alpha \, ${SECOND_DERIVATIVE}`, FORMULA),
   )}`,
   notes: `
     <ul>
@@ -77,7 +72,7 @@ export default {
       });
     }
 
-    /** Słupki wyrastają po kolei od lewej, a środkowy ma wysokość, którą zmieniają kroki slajdu. */
+    /** Słupki wyrastają po kolei od lewej. */
     function paintPoints(ctx) {
       [FIRST, state.middle, THIRD].forEach((u, i) => {
         const top = [XS[i], heightOf(u * Math.min(1, Math.max(0, state.show * 1.6 - i * 0.3)))];
@@ -87,7 +82,7 @@ export default {
       });
     }
 
-    /** Strzałka od środkowego punktu w stronę średniej. Przy samej średniej znika. */
+    /** Strzałka w stronę średniej. Znika, gdy środkowy punkt jest już blisko niej. */
     function paintPull(ctx) {
       const [from, gap] = [heightOf(state.middle), heightOf(MEAN) - heightOf(state.middle)];
       if (Math.abs(gap) > 44)

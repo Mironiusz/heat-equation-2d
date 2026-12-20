@@ -1,29 +1,25 @@
 /**
- * Wzory i napisy pisane piórem, jak w filmach 3Blue1Brown (D-004).
- *
- * `formula` i `lettering` zwracają znaczniki SVG do warstwy `stage`. Każdy znak to osobny element `.glyph`,
- * więc `write` rysuje kontur znak po znaku i wypełnia go kolorem, a `morph` przesuwa wspólne znaki jednego wzoru
- * na ich miejsca w drugim. Wszystkie animacje dopisują się do osi czasu slajdu.
+ * Wzory i napisy pisane piórem. Każdy znak to osobny element `.glyph`, więc `write` rysuje jego kontur i wypełnia
+ * go kolorem, a `morph` przesuwa wspólne znaki jednego wzoru na ich miejsca w drugim.
  */
 
 import { gsap } from 'gsap';
 import { layoutFormula } from '../lib/formula.js';
 import { typesetText } from '../lib/typography.js';
 
-/** Długość kreski, która na pewno zakrywa cały kontur litery, w rozmiarach fontu. */
+// Długość kreski, która na pewno zakrywa cały kontur litery, w rozmiarach fontu.
 const LETTER_OUTLINE_EM = 8;
 
 const SHIFT = { start: 0, middle: 0.5, end: 1 };
 const TONED = /\{([\w-]+):([^}]*)\}/g;
 
-/** Warstwa SVG na cały slajd: współrzędne to piksele slajdu 1600 x 900. */
 export function stage(...parts) {
   return `<svg class="stage" viewBox="0 0 1600 900" aria-hidden="true">${parts.join('')}</svg>`;
 }
 
 /**
- * Wzór LaTeX o linii bazowej `y`. `anchor` mówi, która część wzoru stoi w `x`. Kolor fragmentu: `\class{k-...}{...}`.
- * Wzory, które mają się w siebie zmieniać, powinny mieć te same klasy na tych samych wielkościach.
+ * `y` to linia bazowa, a `anchor` mówi, która część wzoru stoi w `x`. Fragment koloruje `\class{k-...}{...}`.
+ * Wzory, które mają się w siebie zmieniać, muszą mieć te same klasy na tych samych wielkościach.
  */
 export function formula(name, source, { x, y, size = 64, anchor = 'middle', tone = '' }) {
   const { width, glyphs } = layoutFormula(source);
@@ -33,12 +29,13 @@ export function formula(name, source, { x, y, size = 64, anchor = 'middle', tone
     const [px, py] = toSlide(g.x, g.y);
     const scale = g.s * size;
     const transform = `translate(${px.toFixed(2)} ${py.toFixed(2)}) scale(${scale.toFixed(5)} ${(-scale).toFixed(5)})`;
-    return `<path class="glyph ${g.tone}" data-key="${g.tone}|${g.key}" data-dash="1" pathLength="1" d="${g.d}" transform="${transform}"/>`;
+    const attributes = `data-key="${g.tone}|${g.key}" data-dash="1" pathLength="1"`;
+    return `<path class="glyph ${g.tone}" ${attributes} d="${g.d}" transform="${transform}"/>`;
   });
   return `<g class="ink ${tone}" data-ink="${name}">${paths.join('')}</g>`;
 }
 
-/** Rozbija linię napisu na odcinki `{ tone, text }` z polską typografią. Kolorowy odcinek to `{k-heat:tekst}`. */
+/** Dzieli linię na odcinki `{ tone, text }` z polską typografią. Kolorowy odcinek to `{k-heat:tekst}`. */
 function tonedRuns(line) {
   const runs = [];
   let last = 0;
@@ -50,31 +47,31 @@ function tonedRuns(line) {
   return runs.filter((run) => run.text).map((run) => ({ ...run, text: typesetText(run.text) }));
 }
 
-/** Jedna linia napisu jako element `<text>`, w którym każdy znak to osobny `.glyph`. */
 function textLine(line, { x, y, size, anchor }) {
-  const letters = tonedRuns(line).flatMap((run) =>
-    [...run.text].map((ch) => `<tspan class="glyph ${run.tone}" data-dash="${size * LETTER_OUTLINE_EM}">${ch}</tspan>`),
+  const outline = size * LETTER_OUTLINE_EM;
+  const letters = tonedRuns(line).flatMap(({ tone, text }) =>
+    [...text].map((ch) => `<tspan class="glyph ${tone}" data-dash="${outline}">${ch}</tspan>`),
   );
-  return `<text x="${x}" y="${y}" font-size="${size}" text-anchor="${anchor}" style="--outline: ${size * LETTER_OUTLINE_EM}px">${letters.join('')}</text>`;
+  const attributes = `x="${x}" y="${y}" font-size="${size}" text-anchor="${anchor}"`;
+  return `<text ${attributes} style="--outline: ${outline}px">${letters.join('')}</text>`;
 }
 
-/** Napis o linii bazowej `y`. Znak nowej linii zaczyna kolejny wiersz, a `{k-heat:tekst}` koloruje fragment. */
+/** `y` to linia bazowa pierwszego wiersza. `\n` zaczyna kolejny, a `{k-heat:tekst}` koloruje fragment. */
 export function lettering(name, text, { x, y, size = 44, anchor = 'middle', tone = '', leading = 1.3 }) {
   const lines = text.split('\n').map((line, i) => textLine(line, { x, y: y + i * size * leading, size, anchor }));
   return `<g class="ink ${tone}" data-ink="${name}">${lines.join('')}</g>`;
 }
 
-/** Tytuł slajdu: napis `tytul` w tym samym miejscu na każdym slajdzie. */
 export function heading(text) {
   return lettering('tytul', text, { x: 800, y: 90, size: 52 });
 }
 
-/** Wiersz tabeli: komórka `cells[i]` stoi w `xs[i]`, a cały wiersz jest jednym napisem, więc pisze się i gaśnie razem. */
+/** Cały wiersz tabeli jest jednym napisem, więc pisze się i gaśnie razem. */
 export function row(name, cells, { xs, y, size = 44, tone = '', anchor = 'middle' }) {
-  return `<g class="ink ${tone}" data-ink="${name}">${cells.map((cell, i) => textLine(cell, { x: xs[i], y, size, anchor })).join('')}</g>`;
+  const texts = cells.map((cell, i) => textLine(cell, { x: xs[i], y, size, anchor }));
+  return `<g class="ink ${tone}" data-ink="${name}">${texts.join('')}</g>`;
 }
 
-/** Znaki wzoru albo napisu `name`, a z `tone` tylko te w danym kolorze. */
 export function glyphs(section, name, tone) {
   const found = [...section.querySelectorAll(`[data-ink="${name}"] .glyph`)].filter(
     (el) => !tone || el.classList.contains(tone),
@@ -83,14 +80,13 @@ export function glyphs(section, name, tone) {
   return found;
 }
 
-/** Cały napis albo wzór `name` jako jeden element, np. do wygaszenia. */
 export function ink(section, name) {
   const found = section.querySelector(`[data-ink="${name}"]`);
   if (!found) throw new Error(`Na slajdzie ${section.id} nie ma napisu: ${name}`);
   return found;
 }
 
-/** Pisze znaki po kolei: pióro prowadzi kontur, a wypełnienie dochodzi chwilę za nim. `duration` to czas całości. */
+/** Pióro prowadzi kontur, a wypełnienie dochodzi chwilę za nim. `duration` to czas całości, a nie jednego znaku. */
 export function write(tl, targets, { at, duration = 1.4 } = {}) {
   const outline = Math.min(0.7, duration * 0.6);
   const stagger = { amount: Math.max(0.01, duration - outline) };
@@ -112,19 +108,18 @@ export function write(tl, targets, { at, duration = 1.4 } = {}) {
   return tl.add(pen, at);
 }
 
-/** Pokazuje elementy płynnym rozjaśnieniem. Do pierwszego pokazania są niewidoczne. */
+/** Do tej chwili elementy są niewidoczne, bo `fromTo` od razu ustawia stan początkowy. */
 export function appear(tl, targets, { at, duration = 0.7, opacity = 1 } = {}) {
   return tl.fromTo(targets, { opacity: 0 }, { opacity, duration }, at);
 }
 
-/** Wygasza elementy do `opacity`. */
 export function dim(tl, targets, { at, duration = 0.5, opacity = 0 } = {}) {
   return tl.to(targets, { opacity, duration }, at);
 }
 
 /**
- * Zamienia wzór `from` we wzór `to`: znaki o tym samym kształcie i kolorze jadą na nowe miejsca, reszta starego
- * wzoru gaśnie, a nowe znaki się rozjaśniają. Wzór `to` do tej chwili jest niewidoczny.
+ * Znaki o tym samym kształcie i kolorze jadą na nowe miejsca, reszta starego wzoru gaśnie, a nowe się rozjaśniają.
+ * Wzór `to` do tej chwili jest niewidoczny.
  */
 export function morph(tl, section, from, to, { at, duration = 1.2 } = {}) {
   const pool = new Map();

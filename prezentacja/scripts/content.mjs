@@ -1,6 +1,6 @@
 /**
- * Porównanie slajdów z `TRESC.md`, który jest jedynym źródłem treści (D-010): kolejność, tytuły, czasy, tekst do
- * powiedzenia i liczba kliknięć. Napisów na samym slajdzie nie porównuje, te sprawdza się na zrzutach.
+ * `TRESC.md` jest jedynym źródłem treści, więc slajdy muszą się z nim zgadzać. Napisów na samym slajdzie skrypt
+ * nie porównuje, te sprawdza się na zrzutach.
  */
 
 import { readFileSync } from 'node:fs';
@@ -15,7 +15,6 @@ const SPEECH_END = '---';
 const joinSpaces = (text) => text.replace(/\s+/g, ' ').trim();
 const countClicks = (text) => text.split('[klik]').length - 1;
 
-/** Składa jeden slajd z linii `TRESC.md` od jego nagłówka. Zły nagłówek, brak `id` albo tekstu do powiedzenia to błąd pliku. */
 function parseSlide(lines) {
   const heading = HEADING.exec(lines[0]);
   if (!heading) throw new Error(`TRESC.md: nagłówek "${lines[0]}" nie ma postaci "${SLIDE_START}N: Tytuł (m:ss)"`);
@@ -30,7 +29,6 @@ function parseSlide(lines) {
   return { id, title, seconds: Number(minutes) * 60 + Number(seconds), notes, clicks: countClicks(notes) };
 }
 
-/** Slajdy z `TRESC.md` w kolejności z pliku jako lista `{ id, title, seconds, notes, clicks }`. */
 export function readContent() {
   const lines = readFileSync(resolve(root, 'TRESC.md'), 'utf8').split(/\r?\n/);
   const starts = lines.flatMap((line, i) => (line.startsWith(SLIDE_START) ? [i] : []));
@@ -44,7 +42,7 @@ function describeDifference(actual, expected) {
   return `jest "${actual.slice(from, from + 60)}", a w TRESC.md "${expected.slice(from, from + 60)}"`;
 }
 
-/** Porównuje każdy slajd z `slides` z wpisem o tym samym `id` w `content`. Zwraca listę rozbieżności. */
+/** Rozbieżności slajdów z wpisami o tym samym `id`, bez kolejności i brakujących slajdów. */
 export function compareSlides(slides, content) {
   return slides.flatMap((slide) => {
     const entry = content.find(({ id }) => id === slide.id);
@@ -60,7 +58,7 @@ export function compareSlides(slides, content) {
   });
 }
 
-/** Porównuje całą prezentację: to samo co `compareSlides`, a do tego brakujące slajdy i kolejność. */
+/** To samo co `compareSlides`, a do tego brakujące slajdy i kolejność. */
 export function compareContent(slides, content) {
   const [built, planned] = [slides, content].map((list) => list.map(({ id }) => id));
   const missing = planned.filter((id) => !built.includes(id));

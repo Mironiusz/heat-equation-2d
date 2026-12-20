@@ -1,7 +1,6 @@
 /*
- * Motyw prezentacji: czarne tło (najniższy kolor skali inferno, więc zimna blacha zlewa się z tłem), Computer Modern i paleta znana z filmów 3Blue1Brown (D-003).
- * Slajdy i komponenty używają wyłącznie tych tokenów, nigdy surowych wartości hex. Kolor ma w całej prezentacji
- * jedno znaczenie, opisane w docs/conventions.md, i nigdy nie jest jedynym nośnikiem informacji.
+ * Tło to najniższy kolor skali inferno, więc zimna blacha się z nim zlewa. Slajdy i komponenty biorą kolory tylko stąd,
+ * a znaczenie każdego z nich jest w docs/conventions.md.
  */
 
 :root {

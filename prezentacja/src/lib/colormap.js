@@ -1,4 +1,4 @@
-/** Kolormapa inferno co piąta próbka z pyqtgraph, czyli ta sama, którą maluje aplikacja i filmy. */
+// Co piąta próbka inferno z pyqtgraph, czyli tej samej skali, którą malują aplikacja i filmy.
 const INFERNO = (
   '000004 02020c 050417 0a0722 10092d 160b39 1e0c45 260c51 2f0a5b 380962 400a67 490b6a 510e6c ' +
   '59106e 61136e 69166e 71196e 781c6d 801f6c 88226a 902568 982766 a02a63 a82e5f b0315b b73557 ' +
@@ -14,7 +14,7 @@ function channels(hex) {
   return [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16));
 }
 
-/** Rozwija próbki w tablicę `STEPS` kolorów `[r, g, b]` z interpolacją liniową. */
+/** `STEPS` kolorów `[r, g, b]` z interpolacją liniową między próbkami. */
 function expand(samples) {
   return Array.from({ length: STEPS }, (_, i) => {
     const at = (i / (STEPS - 1)) * (samples.length - 1);
@@ -25,8 +25,8 @@ function expand(samples) {
 
 const lookup = (table) => (v) => table[Math.max(0, Math.min(STEPS - 1, Math.round(v * (STEPS - 1))))];
 
-/** Kolor `[r, g, b]` temperatury `v` od 0 (zimno) do 1 (gorąco). */
+// Kolor `[r, g, b]` temperatury od 0 (zimno) do 1 (gorąco).
 export const inferno = lookup(expand(INFERNO));
 
-/** Odcień szarości `[r, g, b]` jasności `v` od 0 (czarny) do 1 (biały). */
+// Kolor `[r, g, b]` jasności od 0 (czarny) do 1 (biały).
 export const gray = lookup(expand(['000000', 'ffffff'].map(channels)));

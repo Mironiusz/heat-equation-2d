@@ -10,13 +10,13 @@ const ARROW_Y = ROD_TOP + ROD_HEIGHT + 45;
 const SAMPLES = 160;
 const GRAINS = 46;
 
-/** Stromość spadku temperatury w środku pręta. Końce wykresu są wtedy prawie płaskie, więc nic tam nie płynie. */
+// Stromość spadku temperatury w środku pręta. Końce wykresu są przy niej prawie płaskie, więc nic tam nie płynie.
 const STEEPNESS = 13;
 
-/** Strzałka strumienia ma tyle pikseli na jednostkę nachylenia wykresu. */
+// Piksele strzałki strumienia na jednostkę nachylenia wykresu.
 const ARROW_PER_SLOPE = 100;
 
-/** Położenia stycznej od 0 do 1 wzdłuż pręta: po pierwszym kliku, w najbardziej stromym miejscu i na gorącym, płaskim końcu. */
+// Położenia stycznej od 0 do 1 wzdłuż pręta.
 const [MODERATE, STEEPEST, FLAT_AND_HOT] = [0.34, 0.5, 0.07];
 
 const LEGEND = [
@@ -25,12 +25,11 @@ const LEGEND = [
   { name: 'k', symbol: 'k', text: 'przewodność materiału' },
 ].map((entry, i) => ({ ...entry, y: 372 + 58 * i }));
 
-/** Temperatura pręta od gorącego lewego końca do zimnego prawego, w ułamkach skali kolorów. */
+/** Temperatura pręta w ułamkach skali kolorów, od gorącego lewego końca (`x = 0`) do zimnego prawego (`x = 1`). */
 const temperature = (x) => 0.1 + 0.82 / (1 + Math.exp(STEEPNESS * (x - 0.5)));
 const slope = (x) => (temperature(x + 1e-3) - temperature(x - 1e-3)) / 2e-3;
 const point = (x) => [LEFT + WIDTH_PX * x, FLOOR - LIFT * temperature(x)];
 
-/** Pręt i jego wykres temperatury. Styczna jedzie po krzywej, a strzałka pod nią to strumień, proporcjonalny do nachylenia. */
 export default {
   id: 'fourier',
   title: TITLE,
@@ -93,7 +92,7 @@ export default {
       }
     }
 
-    /** Ziarna płyną przez pręt tym wyraźniej, im większy jest strumień w danym miejscu. */
+    /** Ziarna są tym wyraźniejsze, im większy jest strumień w danym miejscu. */
     function paintGrains(ctx, seconds) {
       for (let i = 0; i < GRAINS; i++) {
         const x = (i / GRAINS + seconds * 0.045) % 1;

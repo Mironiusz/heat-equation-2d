@@ -11,10 +11,9 @@ const FRAME = { x: 80, y: 180, w: 3 * SIDE + 2 * GAP, h: SIDE };
 const PLATES = [0, 1, 2].map((i) => ({ x: FRAME.x + i * (SIDE + GAP), y: FRAME.y, w: SIDE, h: SIDE }));
 const CENTERS = PLATES.map(({ x }) => x + SIDE / 2);
 
-/** Tyle sekund trwa grzanie, w filmie i w symulacji tak samo. */
+// Tyle sekund trwa grzanie, w filmie i w symulacji tak samo.
 const HEATING_S = 8;
 
-/** Trzy płytki w jednej skali kolorów. Temperatury pod nimi idą za filmem, a ich podpis wchodzi, gdy film się kończy. */
 export default {
   id: 'materialy',
   title: TITLE,

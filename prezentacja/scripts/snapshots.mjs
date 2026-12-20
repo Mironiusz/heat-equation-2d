@@ -1,15 +1,7 @@
 /**
- * Zrzuty ekranu każdego slajdu w każdym kroku animacji, z builda offline (dist/index.html).
- * Użycie: npm run build && npm run snapshots [-- id-slajdu ... --firefox]
- *
- * Wynik: snapshots/NN-id-krokK.png, a z `--firefox` snapshots/firefox/NN-id-krokK.png. Najpierw idzie przez kroki
- * do przodu, a potem wraca od ostatniego do pierwszego i porównuje obrazy, bo krok ma wyglądać tak samo z obu stron.
- * Podane `id` zawężają zrzuty i porównanie treści do tych slajdów, a kolejności i brakujących slajdów wtedy nie sprawdza.
- *
- * Kończy się błędem, jeśli tytuł, czas, notatki, liczba kroków albo kolejność slajdów różnią się od `TRESC.md`, strona
- * zgłosi błąd w konsoli albo sięgnie do sieci, slajd nie ma pola `summary`, napis jest mniejszy niż `MIN_TEXT_PX`,
- * wzór czy napis wychodzi poza slajd lub zachodzi na numer slajdu, krok wygląda inaczej przy powrocie albo filmy lub
- * gotowy plik ważą za dużo.
+ * Zrzuty każdego kroku z `dist/index.html` i kontrola slajdów, opisana w `docs/conventions.md`. Skrypt idzie przez
+ * kroki do przodu, a potem wraca i porównuje obrazy, bo krok ma wyglądać tak samo z obu stron. Podane `id` zawężają
+ * zrzuty i porównanie do tych slajdów, a kolejności i brakujących slajdów wtedy nie sprawdza.
  */
 
 import { readdirSync, statSync } from 'node:fs';
@@ -19,10 +11,9 @@ import { clock } from '../src/slides/timing.js';
 import { compareContent, compareSlides, readContent } from './content.mjs';
 import { goToStep, launchBrowser, openDeck, reportErrors, root } from './deck.mjs';
 
-/** Najmniejszy napis, który widać z końca sali: około 18 pkt na slajdzie o szerokości 960 pkt. */
+// Najmniejszy napis, który widać z końca sali: około 18 pkt na slajdzie o szerokości 960 pkt.
 const MIN_TEXT_PX = 30;
 
-/** Największa waga wszystkich filmów razem i gotowego pliku, w bajtach. */
 const MAX_FILMS_BYTES = 25e6;
 const MAX_DECK_BYTES = 40e6;
 
@@ -31,10 +22,7 @@ const inFirefox = args.includes('--firefox');
 const only = new Set(args.filter((arg) => arg !== '--firefox'));
 const outDir = resolve(root, 'snapshots', inFirefox ? 'firefox' : '');
 
-/**
- * Sprawdza napisy bieżącego slajdu i zwraca listę uwag. Działa w przeglądarce, więc nie sięga do niczego
- * spoza własnego ciała. Wygaszone napisy pomija.
- */
+/** Działa w przeglądarce, więc nie sięga do niczego spoza własnego ciała. Wygaszone napisy pomija. */
 function inspectInk(minPx) {
   const section = window.__deck.reveal.getCurrentSlide();
   const bounds = section.querySelector('.slide-frame').getBoundingClientRect();
@@ -57,7 +45,6 @@ function inspectInk(minPx) {
   return problems;
 }
 
-/** Sprawdza wagę filmów i gotowego pliku. Zwraca listę przekroczonych limitów. */
 function inspectWeight() {
   const filmsDir = resolve(root, 'src/filmy');
   const films = readdirSync(filmsDir).filter((name) => name.endsWith('.webm'));

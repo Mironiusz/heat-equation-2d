@@ -1,16 +1,10 @@
 /**
- * Płytka w bazie drgań własnych: ten sam pomysł, którym liczy solver heat2d (D-006).
- *
- * Na równej siatce z izolowanym brzegiem drgania własne to kosinusy, a każde gaśnie niezależnie od reszty.
- * Pole w dowolnej chwili to więc współczynniki startowe razy wzmocnienie każdego drgania. Nie ma tu historii
- * kroków, więc oś czasu slajdu może skakać do przodu i do tyłu, a wynik jest zawsze ten sam.
- *
- * Wzmocnienie dostaje `mu`, czyli wartość własną operatora przewodzenia w jednostkach siatki (od 0 do 4 w 1D
- * i od 0 do 8 w 2D). Przy `r = alpha * dt / dx^2`: dokładnie `exp(-r * mu)`, jawny Euler `1 - r * mu`,
- * Crank-Nicolson `(1 - r * mu / 2) / (1 + r * mu / 2)`.
+ * Na siatce z izolowanym brzegiem drgania własne to kosinusy i każde gaśnie niezależnie od reszty. Pole w dowolnej
+ * chwili to współczynniki startowe razy wzmocnienia, tak jak w solverze `heat2d`. Nie ma tu historii kroków, więc
+ * oś czasu slajdu może skakać w obie strony, a wynik jest zawsze ten sam.
  */
 
-/** Ortonormalna macierz kosinusów `n x n` (wiersz to drganie, kolumna to węzeł) i wartości własne drgań. */
+/** Ortonormalna macierz `n x n` (wiersz to drganie, kolumna to węzeł) i wartości własne drgań. */
 function cosineBasis(n) {
   const basis = new Float64Array(n * n);
   const values = new Float64Array(n);
@@ -22,7 +16,7 @@ function cosineBasis(n) {
   return { basis, values };
 }
 
-/** Iloczyn macierzy `n x n`: `a * b`, a z `transposeA` `a^T * b`. */
+/** `a * b`, a z `transposeA` `a^T * b`. */
 function multiply(a, b, n, transposeA) {
   const out = new Float64Array(n * n);
   for (let i = 0; i < n; i++) {
@@ -41,14 +35,16 @@ function transpose(a, n) {
   return out;
 }
 
-/** Kwadratowa płytka `n x n`. Pola to tablice `n * n`, pierwszy indeks to wiersz. */
+/** Pola i współczynniki to tablice `n * n` zapisane wierszami. */
 export function createPlate(n) {
   const { basis, values } = cosineBasis(n);
   const basisT = transpose(basis, n);
   return {
-    /** Współczynniki drgań pola. */
     decompose: (field) => multiply(multiply(basis, field, n, false), basisT, n, false),
-    /** Pole ze współczynników, każdy pomnożony przez `gain(mu)`. */
+    /**
+     * `gain(mu)` mówi, przez ile mnoży się drganie o wartości własnej `mu`. Przy `r = alpha * dt / dx^2` rozwiązanie
+     * dokładne daje `exp(-r * mu)`, jawny Euler `1 - r * mu`, a Crank-Nicolson `(1 - r * mu / 2) / (1 + r * mu / 2)`.
+     */
     compose(coefficients, gain = () => 1) {
       const scaled = new Float64Array(n * n);
       for (let p = 0; p < n; p++)

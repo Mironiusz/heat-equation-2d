@@ -75,7 +75,7 @@ Gotowe kształty: `strokePath`, `strokeFrame`, `drawDot`, `drawArrow`, `drawGrid
 
 ## Pola temperatury
 
-- `createPlate(n)` z `lib/modes.js` liczy płytkę w przeglądarce. `decompose` daje współczynniki drgań, a `compose(współczynniki, wzmocnienie)` pole w dowolnej chwili. Wzory na wzmocnienie dla rozwiązania dokładnego, Eulera i Cranka-Nicolsona są w opisie na początku pliku.
+- `createPlate(n)` z `lib/modes.js` liczy płytkę w przeglądarce. `decompose` daje współczynniki drgań, a `compose(współczynniki, wzmocnienie)` pole w dowolnej chwili. Wzory na wzmocnienie dla rozwiązania dokładnego, Eulera i Cranka-Nicolsona są w opisie `compose`.
 - `sampleField(n, f)` buduje pole startowe z funkcji `f(x, y)`.
 - `createHeatmap(n)` z `components/heatmap.js` maluje mapę ciepła.
 - `await createPhotoBlur(zdjęcie, { size, ratio, steps, stops })` z `components/photo.js` liczy i koloruje rozmycie raz, przy starcie strony, i zwraca `paint(ctx, { x, y, w, h, show, heat, blur })`. `ratio` musi być poniżej 0,25.

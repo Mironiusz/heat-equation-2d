@@ -4,7 +4,7 @@ import source from '../filmy/tytul.webm';
 
 const TITLE = 'Równanie ciepła w 2D';
 
-/** Palnik pisze laplasjan na blasze, a pod spodem pisze się tytuł. Film kończy się czernią, więc zapętla się bez szwu. */
+// Film kończy się czernią, więc zapętla się bez szwu.
 export default {
   id: 'tytul',
   title: TITLE,
