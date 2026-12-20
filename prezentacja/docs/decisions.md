@@ -38,7 +38,7 @@ Pole w dowolnej chwili to współczynniki startowe razy wzmocnienia. Nie ma hist
 
 ## D-007: typografia nakładana na slajdzie
 
-Standard repozytorium zakazuje w kodzie znaków typograficznych, a slajd powinien je mieć. Zamianę robi jedno miejsce, `src/lib/typography.js`.
+W kodzie piszemy zwykłe znaki z klawiatury, a slajd powinien mieć znaki typograficzne. Zamianę robi jedno miejsce, `src/lib/typography.js`.
 
 ## D-008: powierzchnia 3D w WebGL 2
 

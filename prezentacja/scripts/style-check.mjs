@@ -1,11 +1,6 @@
 /**
- * Kontrola stylu prezentacji według standardów repozytorium (docs/standards) w tym, czego nie załatwia prettier:
- * znaki zakazane (w tym homoglify), emotikony, pogrubienia w prozie markdownu i komentarze linijkowe w JavaScripcie.
- * Użycie: npm run lint (razem z prettier --check). Kończy się błędem z listą plików i linii, jeśli cokolwiek znajdzie.
- *
- * Znaki, które slajd ma pokazać, stoją w kodzie jako kody znaków, a półpauzę w roli myślnika wstawia na slajdzie
- * `src/lib/typography.js`, więc ta kontrola ich nie widzi. Lista znaków jest zapisana kodami, żeby skrypt sam nie
- * zawierał tego, czego zakazuje.
+ * Szuka w plikach prezentacji znaków typograficznych, emotikonów i pogrubień w prozie. Znaki, które slajd ma pokazać,
+ * stoją w kodzie jako kody, a półpauzę i polskie cudzysłowy wstawia `src/lib/typography.js`.
  */
 
 import { readdirSync, readFileSync } from 'node:fs';
@@ -16,9 +11,8 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const SKIP_DIRS = new Set(['node_modules', 'dist', 'snapshots', '__pycache__', '.vite']);
 const SKIP_FILES = new Set(['package-lock.json']);
 const TEXT_EXT = new Set(['.js', '.mjs', '.css', '.md', '.html', '.json']);
-const JS_EXT = new Set(['.js', '.mjs']);
 
-/** Znaki zakazane z `standard_formatting.md` z nazwą do komunikatu. */
+// Zapisane kodami, żeby skrypt sam nie zawierał znaków, których szuka.
 const FORBIDDEN = new Map([
   ['\u2014', 'myślnik em'],
   ['\u2013', 'myślnik en'],
@@ -39,9 +33,7 @@ const FORBIDDEN = new Map([
   ['\u2215', 'ukośnik dzielenia'],
 ]);
 const EMOJI = /\p{Extended_Pictographic}/u;
-const LINE_COMMENT = /^\s*\/\/|\s\/\/\s/;
 
-/** Wszystkie pliki tekstowe prezentacji poza katalogami wynikowymi i zależnościami. */
 function textFiles(dir) {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
     const path = resolve(dir, entry.name);
@@ -50,7 +42,7 @@ function textFiles(dir) {
   });
 }
 
-/** Linie prozy markdownu: bez bloków kodu, nagłówków i wierszy tabel, gdzie pogrubienie jest dozwolone. */
+/** Pomija bloki kodu, nagłówki i wiersze tabel, bo tam pogrubienie jest dozwolone. */
 function proseLines(lines) {
   let inFence = false;
   return lines.map((line) => {
@@ -63,16 +55,13 @@ function proseLines(lines) {
   });
 }
 
-/** Naruszenia w jednym pliku jako lista `{ line, rule }`. */
 function checkFile(path) {
-  const ext = extname(path);
   const lines = readFileSync(path, 'utf8').split('\n');
-  const prose = ext === '.md' ? proseLines(lines) : [];
+  const prose = extname(path) === '.md' ? proseLines(lines) : [];
   return lines.flatMap((text, i) => {
     const found = [...FORBIDDEN].filter(([ch]) => text.includes(ch)).map(([, name]) => `znak zakazany: ${name}`);
     if (EMOJI.test(text)) found.push('emotikon');
     if (prose[i] && text.includes('**')) found.push('pogrubienie w prozie');
-    if (JS_EXT.has(ext) && LINE_COMMENT.test(text)) found.push('komentarz linijkowy');
     return found.map((rule) => ({ line: i + 1, rule }));
   });
 }

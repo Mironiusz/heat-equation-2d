@@ -27,7 +27,7 @@ Playwright jest potrzebny tylko do zrzutów, PDF-ów i filmów, a zrzuty z `--fi
 | `npm run build`          | `dist/index.html`, czyli gotowa prezentacja w jednym pliku                                                                                                          |
 | `npm run snapshots`      | zrzut każdego kroku z builda do `snapshots/`, kontrola slajdów i porównanie z `TRESC.md`; `-- id-slajdu` wybiera slajdy, a `-- --firefox` robi to samo w Firefoksie |
 | `npm run pdf`            | trzy zapasowe PDF-y z builda w `dist/`                                                                                                                              |
-| `npm run lint`           | prettier i kontrola znaków zakazanych oraz komentarzy linijkowych                                                                                                   |
+| `npm run lint`           | prettier oraz kontrola znaków typograficznych i pogrubień                                                                                                           |
 | `npm run format`         | prettier z zapisem                                                                                                                                                  |
 | `make films`             | z katalogu głównego repo: renderuje wszystkie filmy do `src/filmy/`                                                                                                 |
 | `make films FILMS="..."` | renderuje tylko filmy o podanych nazwach                                                                                                                            |
