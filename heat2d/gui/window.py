@@ -1,0 +1,259 @@
+import sys
+import time
+from collections import deque
+from datetime import datetime
+from pathlib import Path
+
+from PySide6.QtCore import Qt, QTimer
+from PySide6.QtWidgets import QApplication, QLabel, QMainWindow, QMessageBox, QScrollArea, QSplitter, QWidget
+
+from heat2d.config_file import SimulationConfigError, load_config
+from heat2d.gui.controls import ControlPanel, PanelName
+from heat2d.gui.export import ExportError, save_png
+from heat2d.gui.panels import (
+    CENTIMETERS,
+    DIMENSIONLESS,
+    HeatMapPanel,
+    PowerBalancePanel,
+    SurfacePanel,
+    TimePlotMode,
+    TimePlotPanel,
+)
+from heat2d.model import FrameResult, SimulationConfig
+from heat2d.settings import DEFAULT_CONFIG_PATH, FRAME_INTERVAL_MS, OUTPUT_DIR, ColorScaleMode, SettingKey
+from heat2d.simulation import SimulationSession, auto_color_range
+
+_ERROR_LABELS = ("błąd max", "błąd RMS")
+_FPS_WINDOW_S = 1.0
+_EXPORT_MESSAGE_MS = 5000
+_MIN_FRAME_GAP_MS = 1
+_WINDOW_SIZE = (1600, 950)
+_SPLIT_CONTROLS_VIEW = (430, 1170)
+_SPLIT_MAP_SURFACE = (585, 585)
+_SPLIT_PANELS_PLOT = (560, 390)
+_SPLIT_PLOT_BALANCE = (585, 585)
+
+
+def run_app(config_path: Path = DEFAULT_CONFIG_PATH) -> int:
+    app = QApplication(sys.argv)
+    try:
+        config = load_config(config_path)
+    except SimulationConfigError as error:
+        print(f"Błąd konfiguracji: {error}", file=sys.stderr)
+        QMessageBox.critical(None, "Błąd konfiguracji", f"Plik konfiguracyjny jest błędny:\n\n{error}")
+        return 1
+    window = MainWindow(config)
+    window.show()
+    return app.exec()
+
+
+class MainWindow(QMainWindow):
+    """Obliczenia idą w wątku okna, więc następna klatka jest umawiana dopiero po skończeniu poprzedniej."""
+
+    def __init__(self, config: SimulationConfig) -> None:
+        super().__init__()
+        self.setWindowTitle("Równanie ciepła 2D - Crank-Nicolson")
+        self.resize(*_WINDOW_SIZE)
+        self._session = SimulationSession(config)
+        self._pending: dict[SettingKey, float | str] = {}
+        self._restart_requested = False
+        self._playing = False
+        self._grid_limit_full = False
+        self._color_mode = ColorScaleMode.FIXED
+        self._generation: int | None = None
+        self._frame_times: deque[float] = deque()
+        self._controls = ControlPanel({key: material.name for key, material in config.materials.items()})
+        self._heat_map = HeatMapPanel()
+        self._surface = SurfacePanel()
+        self._time_plot = TimePlotPanel()
+        self._balance = PowerBalancePanel()
+        self._panels: dict[str, QWidget] = {
+            PanelName.MAP: self._heat_map,
+            PanelName.SURFACE: self._surface,
+            PanelName.PLOT: self._time_plot,
+            PanelName.BALANCE: self._balance,
+        }
+        self._build_layout()
+        self._build_status_bar()
+        self._connect_controls()
+        self._sync_controls()
+        self._timer = QTimer(self)
+        self._timer.setTimerType(Qt.TimerType.PreciseTimer)
+        self._timer.setSingleShot(True)
+        self._timer.timeout.connect(self._on_frame)
+        self._timer.start(FRAME_INTERVAL_MS)
+
+    @property
+    def session(self) -> SimulationSession:
+        return self._session
+
+    @property
+    def controls(self) -> ControlPanel:
+        return self._controls
+
+    def queue_changes(self, changes: dict[SettingKey, float | str]) -> None:
+        """Zmiany czekają na początek następnej klatki, późniejsza wartość wygrywa."""
+        self._pending.update(changes)
+
+    def _build_layout(self) -> None:
+        """Każda para paneli ma swój splitter, więc ukryty panel oddaje miejsce sąsiadowi."""
+        scroll = QScrollArea()
+        scroll.setWidget(self._controls)
+        scroll.setWidgetResizable(True)
+        scroll.setMinimumWidth(430)
+        top = QSplitter(Qt.Orientation.Horizontal)
+        top.addWidget(self._heat_map)
+        top.addWidget(self._surface)
+        top.setSizes(list(_SPLIT_MAP_SURFACE))
+        bottom = QSplitter(Qt.Orientation.Horizontal)
+        bottom.addWidget(self._time_plot)
+        bottom.addWidget(self._balance)
+        bottom.setSizes(list(_SPLIT_PLOT_BALANCE))
+        self._view_area = QSplitter(Qt.Orientation.Vertical)
+        self._view_area.addWidget(top)
+        self._view_area.addWidget(bottom)
+        self._view_area.setSizes(list(_SPLIT_PANELS_PLOT))
+        main = QSplitter(Qt.Orientation.Horizontal)
+        main.addWidget(scroll)
+        main.addWidget(self._view_area)
+        main.setSizes(list(_SPLIT_CONTROLS_VIEW))
+        main.setStretchFactor(1, 1)
+        self.setCentralWidget(main)
+
+    def _build_status_bar(self) -> None:
+        self._warning_label = QLabel()
+        self._warning_label.setStyleSheet("color: #ff5050; font-weight: bold;")
+        self._time_label = QLabel()
+        self._steps_label = QLabel()
+        self._fps_label = QLabel()
+        self._max_label = QLabel()
+        for label in (self._warning_label, self._time_label, self._steps_label, self._fps_label, self._max_label):
+            self.statusBar().addPermanentWidget(label)
+
+    def _connect_controls(self) -> None:
+        self._controls.setting_changed.connect(lambda key, value: self.queue_changes({key: value}))
+        self._controls.play_toggled.connect(self._on_play_toggled)
+        self._controls.reset_requested.connect(self._on_reset_requested)
+        self._controls.export_requested.connect(self._on_export)
+        self._controls.panel_visibility_changed.connect(lambda name, visible: self._panels[name].setVisible(visible))
+        self._controls.color_mode_changed.connect(self._on_color_mode_changed)
+        self._controls.grid_limit_changed.connect(self._on_grid_limit_changed)
+        self._controls.heater_mode_changed.connect(self._on_heater_mode_changed)
+        self._controls.balance_curve_toggled.connect(self._balance.set_curve_visible)
+
+    def _sync_controls(self) -> None:
+        self._controls.sync_to_session(self._session, self._grid_limit_full)
+        self._heat_map.set_heater_mode(self._session.heater_mode, self._session.heater_settings.radius_m)
+
+    def _on_play_toggled(self, playing: bool) -> None:
+        self._playing = playing
+
+    def _on_reset_requested(self) -> None:
+        self._restart_requested = True
+
+    def _on_color_mode_changed(self, mode: ColorScaleMode) -> None:
+        self._color_mode = mode
+
+    def _on_grid_limit_changed(self, full: bool) -> None:
+        self._grid_limit_full = full
+        self._sync_controls()
+
+    def _on_heater_mode_changed(self, enabled: bool) -> None:
+        self._session.set_heater_mode(enabled)
+        self._sync_controls()
+
+    def _on_export(self) -> None:
+        try:
+            path = save_png(self, self._session.scenario, OUTPUT_DIR, datetime.now())
+        except ExportError as error:
+            self.statusBar().showMessage(str(error), _EXPORT_MESSAGE_MS)
+            return
+        self.statusBar().showMessage(f"Zapisano {path}", _EXPORT_MESSAGE_MS)
+
+    def _on_frame(self) -> None:
+        """Na czas klatki panele nie odświeżają się, więc na końcu wszystko maluje się raz. Bez tego na Waylandzie
+        okno malowało się osobno po każdym wykresie."""
+        started = time.perf_counter()
+        frozen = (self._view_area, self.statusBar())
+        for widget in frozen:
+            widget.setUpdatesEnabled(False)
+        try:
+            self._render_frame()
+        finally:
+            for widget in frozen:
+                widget.setUpdatesEnabled(True)
+            # także po wyjątku, żeby jedna zepsuta klatka nie zatrzymała animacji
+            self._schedule_next_frame(started)
+
+    def _schedule_next_frame(self, started: float) -> None:
+        """Timer jest jednorazowy. Cykliczny zgłaszał nową klatkę, zanim skończyła się poprzednia, a na Windowsie
+        zaległe klatki mają pierwszeństwo przed myszą i klawiaturą, więc okno przestawało odpowiadać."""
+        elapsed_ms = (time.perf_counter() - started) * 1000
+        self._timer.start(max(_MIN_FRAME_GAP_MS, round(FRAME_INTERVAL_MS - elapsed_ms)))
+
+    def _render_frame(self) -> None:
+        self._apply_pending()
+        frame = (
+            self._session.advance_frame(self._heat_map.heater_input())
+            if self._playing
+            else self._session.current_frame()
+        )
+        if frame.generation != self._generation:
+            self._reset_panels(frame)
+        color_range = (
+            frame.fixed_color_range if self._color_mode == ColorScaleMode.FIXED else auto_color_range(frame.field)
+        )
+        grid = self._session.grid
+        if self._heat_map.isVisible():
+            self._heat_map.update_field(frame.field, color_range, grid)
+        if self._surface.isVisible():
+            self._surface.update_field(frame.field, color_range, grid)
+        self._time_plot.append(frame)
+        self._balance.append(frame)
+        self._update_status(frame)
+        for panel in (self._heat_map, self._time_plot, self._balance):
+            panel.apply_scene_changes()
+
+    def _apply_pending(self) -> None:
+        if not self._pending and not self._restart_requested:
+            return
+        changes, self._pending = self._pending, {}
+        restarted = self._session.apply_changes(changes)
+        if self._restart_requested and not restarted:
+            self._session.restart()
+        self._restart_requested = False
+        self._sync_controls()
+
+    def _reset_panels(self, frame: FrameResult) -> None:
+        self._generation = frame.generation
+        academic = self._session.settings.plate is None
+        unit = DIMENSIONLESS if academic else CENTIMETERS
+        self._heat_map.set_length_unit(unit)
+        self._surface.set_length_unit(unit)
+        self._balance.reset(not academic)
+        if academic:
+            self._time_plot.reset(TimePlotMode.ERROR, _ERROR_LABELS, "-")
+        else:
+            self._time_plot.reset(TimePlotMode.PROBES, tuple(probe.label for probe in self._session.probe_points), "s")
+
+    def _update_status(self, frame: FrameResult) -> None:
+        now = time.perf_counter()
+        self._frame_times.append(now)
+        while self._frame_times[0] < now - _FPS_WINDOW_S:
+            self._frame_times.popleft()
+        material = self._session.material
+        if material is None:
+            self._time_label.setText(f"t = {frame.time:.5f} (bezwymiarowy)")
+            self._max_label.setText(f"u max = {frame.max_temperature:.4f}")
+        else:
+            self._time_label.setText(f"t = {frame.time:.2f} s")
+            self._max_label.setText(f"T max = {frame.max_temperature:.2f} C")
+        self._steps_label.setText(f"kroki/klatkę: {frame.steps}")
+        self._fps_label.setText(f"FPS: {len(self._frame_times) / _FPS_WINDOW_S:.0f}")
+        self._warning_label.setVisible(frame.over_limit)
+        if frame.over_limit and material is not None:
+            limit = material.temperature_limit_c
+            self._warning_label.setText(
+                "UWAGA: T max powyżej temperatury granicznej "
+                f"({material.limit_kind.value} {limit:.0f} C, {material.name})"
+            )

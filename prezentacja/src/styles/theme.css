@@ -1,0 +1,174 @@
+/*
+ * Tło to najniższy kolor skali inferno, więc zimna blacha się z nim zlewa. Slajdy i komponenty biorą kolory tylko stąd.
+ */
+
+:root {
+  --bg: #000004;
+  --line: #3a3f4b;
+
+  --text: #ffffff;
+  --text-dim: #b4b9c4;
+  --text-muted: #8b92a1;
+
+  /* Kolor znaczy w całej prezentacji to samo. */
+  --accent: #ffe94d; /* to, na co patrzymy teraz, i zmiana w czasie */
+  --blue: #58c4dd; /* przewodzenie, sąsiedzi, strumień */
+  --teal: #5cd0b3; /* straty do otoczenia */
+  --gold: #f0ac5f; /* dostarczana moc, palnik */
+  --red: #fc6255; /* gorąco i to, co się psuje */
+
+  --font-serif: 'CMU Serif', 'Latin Modern Roman', serif;
+}
+
+html,
+body {
+  background: var(--bg);
+}
+
+.reveal {
+  font-family: var(--font-serif);
+  font-size: 40px;
+  font-weight: 500;
+  color: var(--text);
+  background: var(--bg);
+}
+
+.reveal .slides {
+  text-align: left;
+}
+
+.reveal .slides > section {
+  height: 100%;
+}
+
+.reveal .slide-frame {
+  position: relative;
+  width: 1600px;
+  height: 900px;
+  overflow: hidden;
+}
+
+/* Warstwy slajdu od dołu: film, canvas, wzory i napisy. Wszystkie mają współrzędne slajdu. */
+
+.reveal .film {
+  position: absolute;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  object-fit: cover;
+}
+
+.reveal :is(.layer, .stage) {
+  position: absolute;
+  inset: 0;
+  width: 1600px;
+  height: 900px;
+  max-width: none;
+  max-height: none;
+}
+
+.reveal .stage {
+  overflow: visible;
+  pointer-events: none;
+}
+
+.reveal .slide-no {
+  position: absolute;
+  right: 28px;
+  bottom: 18px;
+  font-size: 26px;
+  line-height: 1.2;
+  color: var(--text-muted);
+}
+
+/*
+ * Znaki pisane piórem (src/components/ink.js). Kontur ma długość 1 (wzory, przez pathLength) albo --outline (litery),
+ * a jego grubość jest podana w jednostkach znaku: wzory mają 1000 jednostek na rozmiar fontu.
+ */
+
+.reveal .ink {
+  color: var(--text);
+}
+
+.reveal .glyph {
+  fill: currentColor;
+  stroke: currentColor;
+  stroke-opacity: 0;
+  stroke-linecap: butt;
+}
+
+.reveal path.glyph {
+  stroke-width: 24;
+  stroke-dasharray: 1;
+}
+
+.reveal text {
+  font-family: var(--font-serif);
+  font-weight: 500;
+  white-space: pre;
+}
+
+.reveal tspan.glyph {
+  stroke-width: 1.2px;
+  stroke-dasharray: var(--outline);
+}
+
+/* Kolory znaczeniowe wzorów i napisów */
+
+.reveal .k-accent {
+  color: var(--accent);
+}
+
+.reveal .k-space {
+  color: var(--blue);
+}
+
+.reveal .k-loss {
+  color: var(--teal);
+}
+
+.reveal .k-power {
+  color: var(--gold);
+}
+
+.reveal .k-heat {
+  color: var(--red);
+}
+
+.reveal .k-dim {
+  color: var(--text-dim);
+}
+
+/* Strona z notatkami w PDF (npm run pdf): czytelna z kartki, bez angielskiego nagłówka */
+
+html.reveal-print .reveal .speaker-notes-pdf[data-layout='separate-page'] {
+  box-sizing: border-box;
+  padding: 60px 80px;
+  font-family: var(--font-serif);
+  font-size: 26px;
+  line-height: 1.35;
+  color: var(--text);
+}
+
+html.reveal-print .reveal .speaker-notes-pdf[data-layout='separate-page']::before {
+  content: 'Notatki prezentera';
+  color: var(--text-muted);
+  opacity: 1;
+  margin-bottom: 16px;
+}
+
+html.reveal-print .reveal .speaker-notes-pdf :is(p, ul) {
+  margin: 0 0 10px;
+}
+
+html.reveal-print .reveal .speaker-notes-pdf ul {
+  padding-left: 1.2em;
+}
+
+html.reveal-print .reveal .speaker-notes-pdf strong {
+  color: var(--accent);
+}
+
+html.reveal-print .reveal .speaker-notes-pdf[data-layout='separate-page']:last-child {
+  page-break-after: auto;
+}

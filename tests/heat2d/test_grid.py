@@ -1,0 +1,112 @@
+import math
+
+import numpy as np
+import pytest
+
+from heat2d.grid import build_grid, heater_power_w, initial_field, probe_points, source_distribution
+from heat2d.model import HeaterInput, HeaterSettings, SimulationConfig, SourceSettings
+from heat2d.settings import ScenarioKind, SourceProfile
+
+
+def _source(size_m: float, center_x_m: float, center_y_m: float) -> SourceSettings:
+    return SourceSettings(
+        power_w=5.0,
+        profile=SourceProfile.CONSTANT,
+        size_m=size_m,
+        center_x_m=center_x_m,
+        center_y_m=center_y_m,
+        cycle_on_s=60.0,
+        cycle_off_s=60.0,
+    )
+
+
+def test_grid_gives_long_side_the_requested_nodes_and_nearly_square_cells() -> None:
+    wide = build_grid(0.20, 0.10, 200, False)
+    assert wide.shape == (200, 101)
+    assert wide.spacing_x == pytest.approx(wide.spacing_y, rel=0.01)
+    tall = build_grid(0.10, 0.30, 91, False)
+    assert tall.shape == (31, 91)
+    assert tall.spacing_x == pytest.approx(tall.spacing_y, rel=0.01)
+
+
+def test_grid_keeps_minimum_nodes_on_short_side() -> None:
+    assert build_grid(0.50, 0.02, 20, False).shape == (20, 2)
+    assert build_grid(1.0, 0.01, 20, True).shape == (20, 3)
+
+
+def test_grid_weights_cover_area_and_perimeter() -> None:
+    grid = build_grid(0.20, 0.10, 57, False)
+    assert grid.area_weights.sum() == pytest.approx(0.02)
+    assert grid.edge_lengths.sum() == pytest.approx(0.60)
+    assert grid.edge_lengths[0, 0] == pytest.approx((grid.spacing_x + grid.spacing_y) / 2)
+    assert grid.edge_lengths[5, 5] == 0.0
+
+
+def test_source_distribution_sums_to_one_inside_the_square() -> None:
+    grid = build_grid(0.10, 0.10, 101, False)
+    share = source_distribution(grid, _source(0.02, 0.05, 0.05))
+    assert share.sum() == pytest.approx(1.0)
+    covered_x = grid.x_m[np.any(share > 0, axis=1)]
+    assert covered_x.min() >= 0.04 - 1e-12
+    assert covered_x.max() <= 0.06 + 1e-12
+
+
+def test_source_smaller_than_cell_goes_to_nearest_node() -> None:
+    grid = build_grid(0.10, 0.10, 11, False)
+    share = source_distribution(grid, _source(0.001, 0.0349, 0.051))
+    assert share.sum() == 1.0
+    assert share[3, 5] == 1.0
+
+
+def test_heater_fully_on_plate_delivers_set_power() -> None:
+    grid = build_grid(0.20, 0.20, 201, False)
+    power = heater_power_w(grid, HeaterInput(True, 0.1003, 0.0951), HeaterSettings(20.0, 0.01))
+    assert power.sum() == pytest.approx(20.0, rel=1e-12)
+    assert np.unravel_index(np.argmax(power), power.shape) == (100, 95)
+
+
+def test_heater_at_edge_loses_part_of_power() -> None:
+    """Środek koła leży na krawędzi, więc płytka dostaje około połowy mocy."""
+    grid = build_grid(0.20, 0.20, 201, False)
+    power = heater_power_w(grid, HeaterInput(True, 0.0, 0.1), HeaterSettings(20.0, 0.01))
+    assert 0.0 < power.sum() < 20.0
+    assert power.sum() == pytest.approx(10.0, rel=0.05)
+
+
+def test_heater_smaller_than_cell_puts_power_into_nearest_node() -> None:
+    grid = build_grid(0.10, 0.10, 11, False)
+    power = heater_power_w(grid, HeaterInput(True, 0.0451, 0.0549), HeaterSettings(7.0, 0.002))
+    assert power.sum() == pytest.approx(7.0)
+    assert power[5, 5] == pytest.approx(7.0)
+
+
+def test_inactive_heater_gives_zero_power() -> None:
+    grid = build_grid(0.10, 0.10, 21, False)
+    power = heater_power_w(grid, HeaterInput(False, 0.05, 0.05), HeaterSettings(20.0, 0.01))
+    assert power.shape == grid.shape
+    assert not power.any()
+
+
+def test_initial_field_academic_and_uniform(simulation_config: SimulationConfig) -> None:
+    academic = simulation_config.scenarios[ScenarioKind.ACADEMIC]
+    grid = build_grid(1.0, 1.0, 11, True)
+    field = initial_field(grid, academic)
+    assert field[5, 5] == pytest.approx(1.0)
+    assert field[2, 7] == pytest.approx(math.sin(0.2 * math.pi) * math.sin(0.7 * math.pi))
+    assert not field[[0, -1], :].any()
+    assert not field[:, [0, -1]].any()
+    cooling = simulation_config.scenarios[ScenarioKind.COOLING]
+    uniform = initial_field(build_grid(0.2, 0.1, 21, False), cooling)
+    assert np.all(uniform == 200.0)
+
+
+def test_probe_points_follow_layout(simulation_config: SimulationConfig) -> None:
+    cooling = simulation_config.scenarios[ScenarioKind.COOLING]
+    probes = probe_points(build_grid(0.20, 0.10, 21, False), cooling)
+    assert [(probe.index_x, probe.index_y) for probe in probes] == [(10, 5), (20, 5), (20, 10)]
+    element = simulation_config.scenarios[ScenarioKind.HEATED_ELEMENT]
+    element_probes = probe_points(build_grid(0.10, 0.10, 21, False), element)
+    assert len(element_probes) == 4
+    assert (element_probes[-1].index_x, element_probes[-1].index_y) == (10, 10)
+    academic = simulation_config.scenarios[ScenarioKind.ACADEMIC]
+    assert probe_points(build_grid(1.0, 1.0, 11, True), academic) == ()
