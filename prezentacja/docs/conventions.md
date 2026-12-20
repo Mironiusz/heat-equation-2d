@@ -129,6 +129,8 @@ Temperaturę zawsze maluje skala inferno, ta sama co w aplikacji.
 
 W źródle piszemy zwykły dywiz i zwykły cudzysłów. Półpauzę, polskie cudzysłowy i twarde spacje po spójnikach wstawia na slajdzie `lib/typography.js`. Napisy z `drawText` omijają tę zamianę.
 
+Opisy w kodzie piszemy według sekcji "Styl kodu" w głównym `README.md`. Opis pliku i funkcji to blok JSDoc, a wszystko inne to zwykły komentarz `//`.
+
 ## Przed oddaniem zmiany
 
 `npm run lint`, `npm run build` i `npm run snapshots`. Zrzuty kończą się błędem, gdy:
