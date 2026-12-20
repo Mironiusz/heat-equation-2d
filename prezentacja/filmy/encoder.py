@@ -13,7 +13,7 @@ _JPEG_QUALITY = 97
 
 
 def find_ffmpeg() -> Path:
-    """Ffmpeg z najnowszej instalacji Playwrighta."""
+    """Ffmpeg z najnowszej instalacji Playwrighta. Umie tylko VP8, dlatego filmy są w WebM."""
     root = Path(os.environ["LOCALAPPDATA"]) if sys.platform == "win32" else Path.home() / ".cache"
     found = sorted((root / "ms-playwright").glob("ffmpeg-*/ffmpeg-*"))
     if not found:

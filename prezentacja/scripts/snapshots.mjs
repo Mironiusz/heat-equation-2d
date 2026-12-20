@@ -1,5 +1,5 @@
 /**
- * Zrzuty każdego kroku z `dist/index.html` i kontrola slajdów, opisana w `docs/conventions.md`. Skrypt idzie przez
+ * Zrzuty każdego kroku z `dist/index.html` i kontrola slajdów. Skrypt idzie przez
  * kroki do przodu, a potem wraca i porównuje obrazy, bo krok ma wyglądać tak samo z obu stron. Podane `id` zawężają
  * zrzuty i porównanie do tych slajdów, a kolejności i brakujących slajdów wtedy nie sprawdza.
  */

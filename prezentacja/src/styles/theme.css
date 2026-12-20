@@ -1,6 +1,5 @@
 /*
- * Tło to najniższy kolor skali inferno, więc zimna blacha się z nim zlewa. Slajdy i komponenty biorą kolory tylko stąd,
- * a znaczenie każdego z nich jest w docs/conventions.md.
+ * Tło to najniższy kolor skali inferno, więc zimna blacha się z nim zlewa. Slajdy i komponenty biorą kolory tylko stąd.
  */
 
 :root {
@@ -11,11 +10,12 @@
   --text-dim: #b4b9c4;
   --text-muted: #8b92a1;
 
-  --accent: #ffe94d;
-  --blue: #58c4dd;
-  --teal: #5cd0b3;
-  --gold: #f0ac5f;
-  --red: #fc6255;
+  /* Kolor znaczy w całej prezentacji to samo. */
+  --accent: #ffe94d; /* to, na co patrzymy teraz, i zmiana w czasie */
+  --blue: #58c4dd; /* przewodzenie, sąsiedzi, strumień */
+  --teal: #5cd0b3; /* straty do otoczenia */
+  --gold: #f0ac5f; /* dostarczana moc, palnik */
+  --red: #fc6255; /* gorąco i to, co się psuje */
 
   --font-serif: 'CMU Serif', 'Latin Modern Roman', serif;
 }

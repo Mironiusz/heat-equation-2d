@@ -2,6 +2,9 @@
  * `animate(section)` slajdu zwraca segmenty `[intro, krok1, krok2, ...]`, które dopisują się po kolei do jednej osi
  * czasu GSAP. Krok to jeden niewidoczny fragment reveal.js, czyli jedno kliknięcie. Krok do przodu jest animowany,
  * a krok wstecz i każdy skok ustawiają stan natychmiast.
+ *
+ * Segment nie może zaczynać się od `tl.set`. Taka zmiana leży dokładnie na granicy kroków, więc działa już
+ * w poprzednim. Zamiast niej jest krótkie `tl.to`.
  */
 
 import { gsap } from 'gsap';

@@ -1,64 +1,62 @@
-# Silnik prezentacji
+# Prezentacja
 
-Silnik do prezentacji, która wygląda jak film 3Blue1Brown: czarne tło, Computer Modern, wzory pisane piórem i filmy z solvera `heat2d`. Wynikiem jest jeden plik HTML, który działa z dysku, bez internetu.
+Slajdy w jednym pliku HTML, który działa z dysku, bez internetu. Filmy na slajdach są nagrane z solvera i z okna aplikacji.
 
-Treść jest w [TRESC.md](TRESC.md) i tam zaczyna się każda zmiana tytułu, czasu albo tekstu do powiedzenia. Potem przenosimy ją do slajdu w `src/slides/`, a `npm run snapshots` sprawdza, czy oba miejsca się zgadzają.
+## Pokaz
 
-Zdjęcie ze slajdu `rozmycie` można podmienić bez zmian w kodzie: wystarczy nowy kwadratowy plik `src/zdjecia/rozmycie.jpg`, co najmniej 480 x 480 px.
+1. Otwórz `dist/index.html` w Chrome, Edge albo Firefoksie.
+2. Naciśnij `S` i przenieś okno prezentera na laptopa. Gdy przeglądarka je zablokuje, zezwól na wyskakujące okna.
+3. Na rzutniku naciśnij `F`.
 
-## Start
+| Klawisz               | Działanie                   |
+| --------------------- | --------------------------- |
+| strzałka prawo, pilot | następny krok albo slajd    |
+| strzałka lewo         | krok wstecz, bez animacji   |
+| `S`                   | okno prezentera z notatkami |
+| `F`                   | pełny ekran                 |
+| `Esc`                 | przegląd slajdów            |
 
-Potrzebny jest node i npm, a do renderowania filmów także `venv/` repozytorium (`make install` w katalogu głównym).
+Na sali sprawdź:
+
+- czy film na drugim slajdzie rusza,
+- czy z ostatniego rzędu widać najmniejsze napisy i ciemny dół skali kolorów,
+- czy powiększenie przeglądarki to 100% (`Ctrl+0`).
+
+Gdy przeglądarka zawiedzie, otwórz `dist/rownanie-ciepla-2d-kroki.pdf`, ma stronę na każde kliknięcie. Do rozesłania jest `rownanie-ciepla-2d.pdf`, a do ćwiczenia z notatkami `rownanie-ciepla-2d-notatki.pdf`.
+
+## Próba z zegarem
+
+1. Otwórz `dist/index.html?proba` i naciśnij `S`. Pole "Pacing" pokazuje, ile zostało do planowanego końca slajdu.
+2. Po próbie otwórz konsolę (`F12`) w oknie prezentacji i wpisz `__proba()`.
+3. Przepisz czasy do nagłówków w `TRESC.md`, a gotowe wpisy wklej do `src/slides/timing.js`.
+4. Przed następną próbą wpisz `__proba.reset()`, bo czasy się sumują.
+
+## Zmiana slajdu
+
+Pierwszy raz, w katalogu `prezentacja/`:
 
 ```bash
-cd prezentacja
 npm ci
 npx playwright install chromium ffmpeg
-npm run dev
 ```
 
-Playwright jest potrzebny tylko do zrzutów, PDF-ów i filmów, a zrzuty z `--firefox` wymagają jeszcze `npx playwright install firefox`. Do samego pisania slajdów wystarczy `npm ci` i `npm run dev`.
+1. Tekst, tytuł i czas zmień najpierw w [TRESC.md](TRESC.md), a potem w `src/slides/` i `src/slides/timing.js`.
+2. Uruchom po kolei `npm run lint`, `npm run build`, `npm run snapshots` i `npm run pdf`. Build czyści `dist/`, więc PDF-y zawsze na końcu.
+3. Obejrzyj zrzuty w `snapshots/`. Skrypt porównuje tekst z `TRESC.md`, ale nie widzi, że napis zasłania rysunek.
 
-## Polecenia
+Podgląd w trakcie pracy to `npm run dev`. Nowy slajd to kopia najbliższego gotowego z `src/slides/`, wpis w `TRESC.md`, miejsce w `src/slides/index.js` i czas w `timing.js`. W `animate` musi być tyle kroków, ile znaczników `[klik]`.
 
-| Polecenie                | Co robi                                                                                                                                                             |
-| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `npm run dev`            | podgląd z odświeżaniem po każdym zapisie pliku                                                                                                                      |
-| `npm run build`          | `dist/index.html`, czyli gotowa prezentacja w jednym pliku                                                                                                          |
-| `npm run snapshots`      | zrzut każdego kroku z builda do `snapshots/`, kontrola slajdów i porównanie z `TRESC.md`; `-- id-slajdu` wybiera slajdy, a `-- --firefox` robi to samo w Firefoksie |
-| `npm run pdf`            | trzy zapasowe PDF-y z builda w `dist/`                                                                                                                              |
-| `npm run lint`           | prettier oraz kontrola znaków typograficznych i pogrubień                                                                                                           |
-| `npm run format`         | prettier z zapisem                                                                                                                                                  |
-| `make films`             | z katalogu głównego repo: renderuje wszystkie filmy do `src/filmy/`                                                                                                 |
-| `make films FILMS="..."` | renderuje tylko filmy o podanych nazwach                                                                                                                            |
+Film nagrywa od nowa `make films FILMS="nazwa"` w katalogu głównym. Wszystkie są z Windowsa Rafała, bo wygląd okna zależy od systemu i fontów.
 
-## Klawisze
+## Skąd są liczby
 
-| Klawisz               | Działanie                                                              |
-| --------------------- | ---------------------------------------------------------------------- |
-| strzałka prawo, pilot | następny krok albo slajd                                               |
-| strzałka lewo         | krok wstecz, od razu w stanie końcowym, bez animacji                   |
-| `S`                   | okno prezentera: notatki, zegar, plan czasu i podgląd następnego kroku |
-| `F`                   | pełny ekran                                                            |
-| `Esc`                 | przegląd slajdów                                                       |
+Większości pilnuje generator filmów: gdy wynik symulacji nie zgadza się ze slajdem, film nie powstanie. Pozostałe:
 
-## Układ katalogu
-
-```text
-src/slides/       slajdy, ich kolejność (index.js) i plan czasu (timing.js)
-src/components/   gotowe klocki: wzory i napisy, mapa ciepła, film, rozmycie zdjęcia
-src/lib/          narzędzia pod spodem: canvas, kroki, kolory, liczby, typografia, drgania własne
-src/styles/       theme.css, jedyne miejsce z kolorami
-src/filmy/        gotowe filmy WebM i dane do nich
-src/zdjecia/      zdjęcie do slajdu rozmycie
-filmy/            generator filmów w Pythonie
-scripts/          zrzuty, porównanie z TRESC.md, PDF-y i kontrola stylu
-```
-
-## Dokumentacja
-
-- [TRESC.md](TRESC.md) - treść każdego slajdu i tekst do powiedzenia, do edycji bez zaglądania w kod.
-- [docs/conventions.md](docs/conventions.md) - jak napisać slajd i film, lista klocków, znaczenie kolorów.
-- [docs/decisions.md](docs/decisions.md) - dlaczego silnik działa tak, a nie inaczej.
-- [docs/liczby.md](docs/liczby.md) - skąd są liczby na slajdach.
-- [docs/pokaz.md](docs/pokaz.md) - próba z zegarem, test na rzutniku i dzień prezentacji.
+| Slajd        | Liczba                                | Skąd                                                                                                                                     |
+| ------------ | ------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `materialy`  | dyfuzyjność ponad 260 razy większa    | `config/simulation.toml`: miedź 116,6 mm^2/s, laminat 0,438 mm^2/s                                                                       |
+| `pisanie`    | 37 i 24 °C po 3 s, 30 i 22 °C po 10 s | "Płytka do grzania", 1 mm, palnik 120 W, promień 6 mm, prosta kreska 12 cm w niecałą sekundę, najwyższa temperatura od zgaszenia palnika |
+| `laminat`    | powierzchnia Słońca 5 500 °C          | 5772 K, rezolucja B3 Międzynarodowej Unii Astronomicznej z 2015 roku ([arXiv:1510.07674](https://arxiv.org/abs/1510.07674))              |
+| `laminat`    | rekord ponad 60 000 °C                | na filmie 61 128 °C; to wynik modelu bez topnienia i zależy od siatki, dla 100-750 węzłów na płytce 10 x 10 cm od 59 do 69 tysięcy       |
+| `pod-spodem` | ponad sześć tysięcy kroków na sekundę | prosta pętla jest stabilna przy kroku do `dx^2 / (4 * alpha)`; miedź, 20 cm i 750 węzłów dają 0,153 ms                                   |
+| `pod-spodem` | około 6 ms na krok                    | cały krok solvera przy 700 x 700 węzłów na Ryzenie 9 9950X3D, z tego około 3 ms to cztery mnożenia macierzy                              |
