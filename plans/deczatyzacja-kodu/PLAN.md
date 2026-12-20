@@ -278,8 +278,8 @@ Pull request scala się, gdy obaj autorzy go przeczytali. Przy każdym pliku czy
 | 3 solver       | zrobione 2026-12-19 na gałęzi od etapu 2, porównania bez różnic, FPS 34.0, nieprzeczytane |
 | 4 opisy        | zrobione 2026-12-19 na gałęzi od etapu 3, opisy 5.9%, kod bez zmian, FPS 32.1, nieprzeczytane |
 | 5 dokumenty    | zrobione 2026-12-20 na gałęzi od etapu 4, odsyłacze i lista plików sprawdzone, nieprzeczytane |
-| 6 filmy        | zrobione 2026-12-20 na gałęzi od etapu 5, dane i klatki bez różnic, bez próbnego nagrania z ffmpegiem, nieprzeczytane |
-| 7 prezentacja  | nie zaczęte                                                                      |
+| 6 filmy        | zrobione 2026-12-20 na gałęzi od etapu 5, dane, klatki i próbne nagranie `materialy` bez różnic, nieprzeczytane |
+| 7 prezentacja  | zrobione 2026-12-20 na gałęzi od etapu 6, zrzuty, HTML slajdów i PDF-y bez różnic, nieprzeczytane |
 
 ## Definition of Done
 
@@ -322,7 +322,7 @@ Plan można zaakceptować bez odpowiedzi, ale etap 1 na nie czeka. Do ustalenia 
 
 1. Czy odchodzi od standardów z 2026-12-10, także w swoim `CLAUDE.md`.
 2. Kiedy robi przerwę w pushach na `main` i czy czyta pull requesty.
-3. Czy zgadza się usunąć `surface.js` (potrzebne dopiero w etapie 7).
+3. Czy zgadza się usunąć `surface.js` (potrzebne dopiero w etapie 7). Zgodził się 2026-12-19.
 
 ## Pliki uzupełniające
 
