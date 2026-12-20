@@ -4,7 +4,7 @@ Silnik do prezentacji, która wygląda jak film 3Blue1Brown: czarne tło, Comput
 
 Treść jest w [TRESC.md](TRESC.md) i tam zaczyna się każda zmiana tytułu, czasu albo tekstu do powiedzenia. Potem przenosimy ją do slajdu w `src/slides/`, a `npm run snapshots` sprawdza, czy oba miejsca się zgadzają.
 
-Gotowe są wszystkie slajdy, czyli 16. Zdjęcie ze slajdu `rozmycie` można podmienić bez zmian w kodzie: wystarczy nowy kwadratowy plik `src/zdjecia/rozmycie.jpg`, co najmniej 480 x 480 px.
+Zdjęcie ze slajdu `rozmycie` można podmienić bez zmian w kodzie: wystarczy nowy kwadratowy plik `src/zdjecia/rozmycie.jpg`, co najmniej 480 x 480 px.
 
 ## Start
 
@@ -59,5 +59,6 @@ scripts/          zrzuty, porównanie z TRESC.md, PDF-y i kontrola stylu
 
 - [TRESC.md](TRESC.md) - treść każdego slajdu i tekst do powiedzenia, do edycji bez zaglądania w kod.
 - [docs/conventions.md](docs/conventions.md) - jak napisać slajd i film, lista klocków, znaczenie kolorów.
-- [docs/decisions.md](docs/decisions.md) - decyzje D-001 do D-010 z uzasadnieniem.
+- [docs/decisions.md](docs/decisions.md) - dlaczego silnik działa tak, a nie inaczej.
+- [docs/liczby.md](docs/liczby.md) - skąd są liczby na slajdach.
 - [docs/pokaz.md](docs/pokaz.md) - próba z zegarem, test na rzutniku i dzień prezentacji.

@@ -92,7 +92,7 @@ Cztery decyzje, których nie widać od razu w kodzie:
 
 - **Obliczenia idą w wątku okna.** Przy dużej siatce albo dużym tempie spada przez to liczba klatek na sekundę, ale żaden krok czasu nie jest pomijany.
 - **Timer klatek jest jednorazowy.** Następną klatkę umawia koniec poprzedniej. Cykliczny timer przy klatkach dłuższych niż 16 ms ciągle zgłaszał nową klatkę i na Windowsie okno przestawało reagować na mysz i klawiaturę.
-- **Okno maluje się raz na klatkę.** W trakcie klatki panele się nie odświeżają, a na końcu malują się razem. Bez tego na Waylandzie okno malowało się pięć razy na klatkę. Pomiary są w [POMIARY.md](plans/bilans-mocy-na-zywo/attachments/POMIARY.md).
+- **Okno maluje się raz na klatkę.** W trakcie klatki panele się nie odświeżają, a na końcu malują się razem. Bez tego na Waylandzie okno malowało się pięć razy na klatkę.
 - **Układ równań rozwiązuje szybka diagonalizacja.** Płytka jest prostokątem z jednego materiału, więc zamiast dużego układu wystarczą dwa małe problemy własne po zmianie ustawień i cztery mnożenia macierzy w każdym kroku. Moc nagrzewnicy jest tylko po prawej stronie układu, więc ruch myszy nie wymaga nowych przygotowań.
 
 ## Styl kodu

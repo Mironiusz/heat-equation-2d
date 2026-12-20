@@ -34,20 +34,13 @@ src = [".", "prezentacja/filmy"]
 [tool.ruff.lint]
 select = ["E4", "E501", "E7", "E9", "F", "I", "B", "UP", "SIM", "C4", "A", "N", "RUF", "PGH004", "C901"]
 
-[tool.ruff.lint.per-file-ignores]
-"plans/**" = ["E501"]
-
 [tool.ruff.lint.mccabe]
 max-complexity = 15
 
 [tool.ruff.lint.pep8-naming]
 extend-ignore-names = ["eventFilter"]
 
-[tool.ruff.lint.isort]
-known-first-party = ["heat2d"]
-
 [tool.ruff.format]
-exclude = ["plans/**"]
 quote-style = "double"
 skip-magic-trailing-comma = false
 
