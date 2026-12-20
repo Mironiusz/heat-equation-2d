@@ -1,6 +1,6 @@
 # Model fizyczny i metoda numeryczna
 
-Skąd biorą się równania, które liczy aplikacja, i jak są rozwiązywane. Opcje i wykresy opisuje [JAK_DZIALA_SYMULACJA.md](../JAK_DZIALA_SYMULACJA.md).
+Skąd biorą się równania, które liczy aplikacja, i jak są rozwiązywane.
 
 Symbole używane we wzorach:
 

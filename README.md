@@ -112,5 +112,4 @@ Katalog `prezentacja/` to osobny silnik slajdów w stylu filmów 3Blue1Brown, z 
 
 ## Dokumentacja
 
-- [JAK_DZIALA_SYMULACJA.md](JAK_DZIALA_SYMULACJA.md) - fizyka, opcje, czytanie wykresów i metoda numeryczna, ze zrzutami z aplikacji.
-- [heat2d/MODEL_I_METODA.md](heat2d/MODEL_I_METODA.md) - wyprowadzenie modelu, dyskretyzacja i stabilność.
+- [heat2d/MODEL_I_METODA.md](heat2d/MODEL_I_METODA.md) - fizyka płytki, wyprowadzenie równań, dyskretyzacja i stabilność.
