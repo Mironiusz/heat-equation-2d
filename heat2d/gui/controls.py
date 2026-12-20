@@ -141,7 +141,6 @@ class ControlPanel(QWidget):
         super().__init__()
         self._syncing = False
         self._sliders: dict[SettingKey, ValueSlider] = {}
-        self._balance_checks: dict[BalanceCurve, QCheckBox] = {}
         layout = QVBoxLayout(self)
         layout.addWidget(self._build_scenario_group())
         layout.addWidget(self._build_playback_group())
@@ -178,15 +177,9 @@ class ControlPanel(QWidget):
         self._balance_group.setEnabled(settings.plate is not None)
         self._syncing = False
 
-    # trzy metody dla pomiaru FPS i filmów, działają jak kliknięcie użytkownika
-    def set_grid_limit_full(self, full: bool) -> None:
-        (self._full_limit_radio if full else self._default_limit_radio).setChecked(True)
-
     def set_playing(self, playing: bool) -> None:
+        """Dla filmów z prezentacji, działa jak kliknięcie użytkownika."""
         self._play_button.setChecked(playing)
-
-    def set_balance_curve_checked(self, curve: BalanceCurve, checked: bool) -> None:
-        self._balance_checks[curve].setChecked(checked)
 
     def _add_slider(self, form: QFormLayout, key: SettingKey) -> None:
         slider = ValueSlider(SLIDERS[key])
@@ -303,7 +296,6 @@ class ControlPanel(QWidget):
             check = QCheckBox(BALANCE_CURVE_LABELS[curve])
             check.setChecked(curve in BALANCE_CURVES_AT_START)
             check.toggled.connect(lambda checked, toggled=curve: self.balance_curve_toggled.emit(toggled, checked))
-            self._balance_checks[curve] = check
             form.addRow(check)
         return self._balance_group
 

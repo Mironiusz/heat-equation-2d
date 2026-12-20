@@ -64,7 +64,7 @@ make check
 `make check` uruchamia kolejno:
 
 - `make lint`: ruff (lint i formatowanie) oraz prettier dla plików `.md`,
-- `make typecheck`: mypy dla `heat2d/`, `tests/`, `tools/` i `prezentacja/filmy/`,
+- `make typecheck`: mypy dla `heat2d/`, `tests/` i `prezentacja/filmy/`,
 - `make test`: pytest z pokryciem gałęzi dla logiki i numeryki (interfejs jest sprawdzany ręcznie).
 
 `make format` poprawia formatowanie Pythona i markdownu.
@@ -102,15 +102,9 @@ Cztery decyzje, których nie widać od razu w kodzie:
 - Nowy suwak to klucz w `SettingKey`, wiersz w tabeli `SLIDERS` (oba w `heat2d/settings.py`) i pole w rekordzie z `heat2d/model.py`.
 - Linia ma do 120 znaków.
 
-## Pomiar pełnego limitu siatki
+## Limit siatki
 
-Przełącznik "Limit siatki" ma dwie pozycje: 200 węzłów na dłuższym boku i pełny limit. Pełny limit to największa siatka (co 50 węzłów), przy której okno trzyma co najmniej 30 klatek na sekundę na sprzęcie autora. Wyznacza go skrypt:
-
-```bash
-make measure-fps N="700 750 800 850"
-```
-
-Dla każdego N skrypt otwiera prawdziwe, zmaksymalizowane okno z płytką do grzania, czterema panelami i wszystkimi siedmioma krzywymi bilansu mocy, ustawia jeden krok czasu na klatkę i przez 10 s (po 2 s rozgrzewki) liczy klatki. Wynik trzeba wpisać ręcznie do `GRID_NODES_FULL_LIMIT` w `heat2d/settings.py` razem z datą i wynikiem pomiaru w komentarzu. Bieżąca wartość 750 pochodzi z pomiaru z 2026-12-10 na Windowsie z monitorem 120 Hz i została potwierdzona 2026-12-15 na Linuksie z Waylandem i monitorem 144 Hz. Na innym komputerze może być inna.
+Przełącznik "Limit siatki" ma dwie pozycje: 200 węzłów na dłuższym boku i pełny limit, czyli 750. Pełny limit to największa siatka (co 50 węzłów), przy której okno trzymało co najmniej 30 klatek na sekundę na naszych komputerach, na Windowsie i na Linuksie. Na innym komputerze może być inna. Limit to `GRID_NODES_FULL_LIMIT` w `heat2d/settings.py`, a wyniki pomiarów są w komentarzu nad nim.
 
 ## Prezentacja
 

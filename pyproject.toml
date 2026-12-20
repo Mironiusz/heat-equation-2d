@@ -46,7 +46,7 @@ skip-magic-trailing-comma = false
 
 [tool.mypy]
 python_version = "3.13"
-files = ["heat2d", "tests", "tools", "prezentacja/filmy"]
+files = ["heat2d", "tests", "prezentacja/filmy"]
 
 [[tool.mypy.overrides]]
 module = ["scipy.*", "pyqtgraph.*"]

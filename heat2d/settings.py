@@ -138,7 +138,7 @@ FRAME_INTERVAL_MS = 16
 # oba limity siatki to liczba węzłów na dłuższym boku płytki
 GRID_NODES_LIMIT_DEFAULT = 200
 
-# Największa siatka (co 50 węzłów), przy której okno trzyma 30 FPS. Pomiar tools/measure_frame_rate.py
+# Największa siatka (co 50 węzłów), przy której zmaksymalizowane okno ze wszystkimi panelami trzyma 30 FPS. Pomiar
 # z 2026-12-15 na Linuksie z monitorem 144 Hz, mediany: 700 węzłów 36.9 FPS, 750 węzłów 33.0, 800 węzłów 29.6.
 # Pomiar z 2026-12-10 na Windowsie z monitorem 120 Hz też dał 750. Na innym komputerze może być inaczej.
 GRID_NODES_FULL_LIMIT = 750

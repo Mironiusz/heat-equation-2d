@@ -6,7 +6,7 @@ endif
 
 MARKDOWN := "*.md" "heat2d/**/*.md" "prezentacja/**/*.md"
 
-.PHONY: install run test lint format typecheck check measure-fps films
+.PHONY: install run test lint format typecheck check films
 
 install:
 	$(PYTHON) -m pip install -e ".[dev]"
@@ -31,9 +31,6 @@ typecheck:
 	$(PYTHON) -m mypy
 
 check: lint typecheck test
-
-measure-fps:
-	$(PYTHON) tools/measure_frame_rate.py $(N)
 
 films:
 	$(PYTHON) prezentacja/filmy $(FILMS)

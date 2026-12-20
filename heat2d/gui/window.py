@@ -4,7 +4,7 @@ from collections import deque
 from datetime import datetime
 from pathlib import Path
 
-from PySide6.QtCore import Qt, QTimer, Signal
+from PySide6.QtCore import Qt, QTimer
 from PySide6.QtWidgets import QApplication, QLabel, QMainWindow, QMessageBox, QScrollArea, QSplitter, QWidget
 
 from heat2d.config_file import SimulationConfigError, load_config
@@ -50,8 +50,6 @@ def run_app(config_path: Path = DEFAULT_CONFIG_PATH) -> int:
 class MainWindow(QMainWindow):
     """Obliczenia idą w wątku okna, więc następna klatka jest umawiana dopiero po skończeniu poprzedniej."""
 
-    frame_rendered = Signal(float)
-
     def __init__(self, config: SimulationConfig) -> None:
         super().__init__()
         self.setWindowTitle("Równanie ciepła 2D - Crank-Nicolson")
@@ -64,7 +62,6 @@ class MainWindow(QMainWindow):
         self._color_mode = ColorScaleMode.FIXED
         self._generation: int | None = None
         self._frame_times: deque[float] = deque()
-        self._last_frame_time = time.perf_counter()
         self._controls = ControlPanel({key: material.name for key, material in config.materials.items()})
         self._heat_map = HeatMapPanel()
         self._surface = SurfacePanel()
@@ -187,10 +184,6 @@ class MainWindow(QMainWindow):
                 widget.setUpdatesEnabled(True)
             # także po wyjątku, żeby jedna zepsuta klatka nie zatrzymała animacji
             self._schedule_next_frame(started)
-        now = time.perf_counter()
-        interval = now - self._last_frame_time
-        self._last_frame_time = now
-        self.frame_rendered.emit(interval)
 
     def _schedule_next_frame(self, started: float) -> None:
         """Timer jest jednorazowy. Cykliczny zgłaszał nową klatkę, zanim skończyła się poprzednia, a na Windowsie
