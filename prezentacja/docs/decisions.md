@@ -42,9 +42,9 @@ Standard repozytorium zakazuje w kodzie znaków typograficznych, a slajd powinie
 
 ## D-008: powierzchnia 3D w WebGL 2
 
-Powierzchnia malowana na zwykłym canvasie była kanciasta, dlatego liczy ją karta graficzna. Gotowy obraz trafia na canvas slajdu, więc punkty i strzałki 2D leżą w tym samym rzucie. Bez WebGL 2 silnik zgłasza błąd, zamiast po cichu pokazać coś innego.
+Powierzchnia malowana na zwykłym canvasie była kanciasta, dlatego liczyła ją karta graficzna. Gotowy obraz trafiał na canvas slajdu, więc punkty i strzałki 2D leżały w tym samym rzucie.
 
-Żaden slajd nie używa teraz powierzchni 3D na żywo, te na slajdach są z filmów. `components/surface.js` zostaje jako klocek, ale zrzuty go nie sprawdzają.
+Powierzchnia 3D liczona na żywo została usunięta, bo nie używał jej żaden slajd. Te na slajdach są z filmów.
 
 ## D-009: film gra tylko w swoim kroku
 

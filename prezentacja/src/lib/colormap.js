@@ -8,9 +8,6 @@ const INFERNO = (
   .split(' ')
   .map(channels);
 
-/** Skala rozbieżna do drgań własnych: niebieski to minus, czarny to zero, żółty to plus. */
-const DIVERGING = ['9fe3ff', '58c4dd', '1c5a73', '000000', '8a5a14', 'f0ac5f', 'ffe94d'].map(channels);
-
 const STEPS = 256;
 
 function channels(hex) {
@@ -33,9 +30,3 @@ export const inferno = lookup(expand(INFERNO));
 
 /** Odcień szarości `[r, g, b]` jasności `v` od 0 (czarny) do 1 (biały). */
 export const gray = lookup(expand(['000000', 'ffffff'].map(channels)));
-
-/** Kolor `[r, g, b]` odchylenia `v` od -1 do 1, zero jest czarne. */
-export const diverging = (() => {
-  const color = lookup(expand(DIVERGING));
-  return (v) => color((v + 1) / 2);
-})();

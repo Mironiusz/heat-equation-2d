@@ -1,6 +1,6 @@
 # Silnik prezentacji
 
-Silnik do prezentacji, która wygląda jak film 3Blue1Brown: czarne tło, Computer Modern, wzory pisane piórem, powierzchnie 3D liczone na żywo i filmy z solvera `heat2d`. Wynikiem jest jeden plik HTML, który działa z dysku, bez internetu.
+Silnik do prezentacji, która wygląda jak film 3Blue1Brown: czarne tło, Computer Modern, wzory pisane piórem i filmy z solvera `heat2d`. Wynikiem jest jeden plik HTML, który działa z dysku, bez internetu.
 
 Treść jest w [TRESC.md](TRESC.md) i tam zaczyna się każda zmiana tytułu, czasu albo tekstu do powiedzenia. Potem przenosimy ją do slajdu w `src/slides/`, a `npm run snapshots` sprawdza, czy oba miejsca się zgadzają.
 
@@ -46,7 +46,7 @@ Playwright jest potrzebny tylko do zrzutów, PDF-ów i filmów, a zrzuty z `--fi
 
 ```text
 src/slides/       slajdy, ich kolejność (index.js) i plan czasu (timing.js)
-src/components/   gotowe klocki: wzory i napisy, powierzchnia 3D, mapa ciepła, film, rozmycie zdjęcia
+src/components/   gotowe klocki: wzory i napisy, mapa ciepła, film, rozmycie zdjęcia
 src/lib/          narzędzia pod spodem: canvas, kroki, kolory, liczby, typografia, drgania własne
 src/styles/       theme.css, jedyne miejsce z kolorami
 src/filmy/        gotowe filmy WebM i dane do nich
