@@ -486,7 +486,7 @@ Nagranie całego okna aplikacji.
 - jeszcze jeden slajd o tym, co jest pod spodem
 - Rafał pokazał linijkę, która uśrednia sąsiadów, więc może wystarczy puścić ją w pętli i gotowe
 
-[klik] Po lewej taka pętla, a po prawej nasz program. Start i krok czasu są takie same.
+[klik] Po lewej taka pętla, a po prawej metoda z naszego programu. Start i krok czasu są takie same.
 
 - w kodzie po lewej nie ma błędu
 - przy za dużym kroku punkt przeskakuje średnią sąsiadów, potem wraca jeszcze dalej i tak w kółko
@@ -495,14 +495,14 @@ Nagranie całego okna aplikacji.
 [klik] Dlatego używamy metody Cranka-Nicolsona, która nie wybucha przy żadnym kroku.
 
 - duży układ równań do rozwiązania, u nas sprowadzony do czterech mnożeń macierzy w NumPy
-- siatka 700 na 700: około 4 milisekund na krok, więc wszystko działa na żywo
+- siatka 700 na 700: około 6 milisekund na krok, więc wszystko działa na żywo
 
 ---
 
 - Po lewej: prosta pętla
-- Po prawej: nasz program
+- Po prawej: nasza metoda
 - Metoda Cranka-Nicolsona: stabilna przy każdym kroku
-- Siatka 700 x 700: około 4 ms na krok
+- Siatka 700 x 700: około 6 ms na krok
 
 #### Animacja
 
