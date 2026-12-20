@@ -4,6 +4,8 @@ else
     PYTHON := venv/bin/python
 endif
 
+MARKDOWN := "*.md" "heat2d/**/*.md" "prezentacja/**/*.md"
+
 .PHONY: install run test lint format typecheck check measure-fps films
 
 install:
@@ -19,11 +21,11 @@ test:
 lint:
 	$(PYTHON) -m ruff check .
 	$(PYTHON) -m ruff format --check .
-	npx --no-install prettier --check "**/*.md"
+	npx --no-install prettier --check $(MARKDOWN)
 
 format:
 	$(PYTHON) -m ruff format .
-	npx --no-install prettier --write "**/*.md"
+	npx --no-install prettier --write $(MARKDOWN)
 
 typecheck:
 	$(PYTHON) -m mypy
